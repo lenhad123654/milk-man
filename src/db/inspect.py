@@ -7,6 +7,7 @@ from db.database import _route_key
 
 
 def get_all() -> list[str]:
+    """Return a sorted, formatted summary line for every stored endpoint."""
     endpoints_file = Path(work_path.path) / "milk-man" / "endpoints.json"
     if not endpoints_file.exists():
         return []
@@ -23,6 +24,7 @@ def get_all() -> list[str]:
 
 
 def get_details(route: str) -> dict | None:
+    """Return the stored endpoint matching the route, or None if not found."""
     endpoints_file = Path(work_path.path) / "milk-man" / "endpoints.json"
     if not endpoints_file.exists():
         return None

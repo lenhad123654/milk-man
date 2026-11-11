@@ -11,6 +11,7 @@ from discover.scripts import (
 
 
 def _find_target_file(pattern: str) -> pathlib.Path | None:
+    """Find the first file matching the pattern, skipping virtualenv, git, and build folders."""
     root = pathlib.Path(work_path.path)
     ignored = {".venv", "venv", ".git", "__pycache__", "build", "dist"}
     for candidate in root.rglob(pattern):
@@ -21,6 +22,10 @@ def _find_target_file(pattern: str) -> pathlib.Path | None:
 
 
 def django_scan():
+    """Find Django URL patterns using the project's resolver, falling back to AST parsing of urls.py.
+
+    Returns a list of route strings, or an error string.
+    """
     url_file_path = _find_target_file("urls.py")
     if url_file_path is None:
         try:
@@ -74,6 +79,10 @@ def django_scan():
 
 def flask_scan(path: str | None = None, *args, **kwargs):
     # if path is provided to specific file just search that else search py files in dir
+    """Find Flask routes by AST-parsing a given .py file (or the first one found).
+
+    Returns a list of routes, or an error string.
+    """
     if isinstance(path, (list, tuple)):
         path = " ".join(path).strip() if path else ""
     if not path:
@@ -122,6 +131,10 @@ def flask_scan(path: str | None = None, *args, **kwargs):
 
 def fastapi_scan(path: str | None = None, *args, **kwargs):
     # if path is provided to specific file just search that else search py files in dir
+    """Find FastAPI routes by AST-parsing a given .py file (or the first one found).
+
+    Returns a list of route dicts, or an error string.
+    """
     if isinstance(path, (list, tuple)):
         path = " ".join(path).strip() if path else ""
     if not path:

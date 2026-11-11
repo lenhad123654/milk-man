@@ -7,15 +7,18 @@ from milk_man import work_path
 
 
 def _route_key(route: str) -> str:
+    """Normalize a route to a single leading slash with no trailing slash."""
     normalized_route = route.strip("/")
     return f"/{normalized_route}" if normalized_route else "/"
 
 
 def _method_key(method: str | None) -> str | None:
+    """Return the HTTP method uppercased, or None if it is empty."""
     return method.upper() if method else None
 
 
 def _is_ignored_endpoint(endpoint: dict[str, Any]) -> bool:
+    """Return True for /static/ and /media/ routes, which are not stored."""
     route = endpoint.get("route")
     return isinstance(route, str) and (
         route.startswith("/static/") or route.startswith("/media/")
@@ -23,6 +26,7 @@ def _is_ignored_endpoint(endpoint: dict[str, Any]) -> bool:
 
 
 def _clean_endpoints() -> None:
+    """Deduplicate endpoints.json and drop ignored static/media routes."""
     endpoints_file = Path(work_path.path) / "milk-man" / "endpoints.json"
     existing_data = _deduplicate_endpoints(_read_endpoints(endpoints_file))
     existing_data = [
@@ -32,6 +36,11 @@ def _clean_endpoints() -> None:
 
 
 def _merge_dicts(existing: dict[str, Any], updates: dict[str, Any]) -> None:
+    """Merge updates into an existing endpoint in place (used for live-traffic updates).
+
+    observed_by flags are OR-ed together; empty body/response values never
+    overwrite existing data; nested dicts are merged recursively.
+    """
     for key, value in updates.items():
         if key == "observed_by" and isinstance(value, dict):
             observed_by = existing.setdefault("observed_by", {})
@@ -52,6 +61,11 @@ def _merge_dicts(existing: dict[str, Any], updates: dict[str, Any]) -> None:
 
 
 def _merge_endpoint_data(existing: dict[str, Any], incoming: dict[str, Any]) -> None:
+    """Merge an incoming endpoint record into an existing one in place.
+
+    Route and method are left untouched, observed_by flags are OR-ed, and
+    empty values never overwrite existing data.
+    """
     for key, value in incoming.items():
         if key in {"route", "method"}:
             continue
@@ -71,6 +85,9 @@ def _merge_endpoint_data(existing: dict[str, Any], incoming: dict[str, Any]) -> 
 
 
 def _deduplicate_endpoints(endpoints: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Collapse duplicate endpoints by (route, method) and fold methodless
+    records into method-specific ones for the same route.
+    """
     unique: list[dict[str, Any]] = []
     by_identity: dict[tuple[str, str | None], dict[str, Any]] = {}
 
@@ -116,6 +133,7 @@ def _deduplicate_endpoints(endpoints: list[dict[str, Any]]) -> list[dict[str, An
 
 
 def _read_endpoints(endpoints_file: Path) -> list[dict[str, Any]]:
+    """Load the endpoint list from the file; return [] if it does not exist."""
     if not endpoints_file.exists():
         return []
     with endpoints_file.open("r", encoding="utf-8") as file:
@@ -126,6 +144,11 @@ def _read_endpoints(endpoints_file: Path) -> list[dict[str, Any]]:
 
 
 def _body_as_dict(value: Any) -> dict[str, Any] | None:
+    """Coerce a body value into a dict (or None) so it is stored consistently.
+
+    JSON strings are parsed; unparseable strings become {"raw": ...} and
+    other non-dict values become {"value": ...}.
+    """
     if value is None or isinstance(value, dict):
         return value
     if isinstance(value, str):
@@ -140,6 +163,9 @@ def _body_as_dict(value: Any) -> dict[str, Any] | None:
 
 
 def _write_endpoints(endpoints_file: Path, endpoints: list[dict[str, Any]]) -> None:
+    """Write endpoints to the file as JSON, skipping ignored routes and
+    normalizing body/response_body to dicts.
+    """
     endpoints_file.parent.mkdir(parents=True, exist_ok=True)
     endpoints = [
         endpoint for endpoint in endpoints if not _is_ignored_endpoint(endpoint)
@@ -154,6 +180,11 @@ def _write_endpoints(endpoints_file: Path, endpoints: list[dict[str, Any]]) -> N
 
 
 def save_endpoints_to_file(routes: Iterable[str], method: str | None = None) -> None:
+    """Save routes discovered in source code, merging with existing endpoints.
+
+    A methodless route is merged into any matching record, and a method-specific
+    route claims a matching methodless record when one exists.
+    """
     endpoints_file = Path(work_path.path) / "milk-man" / "endpoints.json"
     existing_data = _deduplicate_endpoints(_read_endpoints(endpoints_file))
     normalized_method = _method_key(method)
@@ -217,6 +248,9 @@ def save_endpoints_to_file(routes: Iterable[str], method: str | None = None) -> 
 
 
 def save_fastapi_endpoints_to_file(routes: Iterable[dict[str, Any]]) -> None:
+    """Save FastAPI routes (dicts with 'route' and 'method') discovered in source
+    code, merging with existing endpoints.
+    """
     endpoints_file = Path(work_path.path) / "milk-man" / "endpoints.json"
     existing_data = _deduplicate_endpoints(_read_endpoints(endpoints_file))
 
@@ -301,6 +335,7 @@ def save_imported_endpoints(endpoints: Iterable[dict[str, Any]]) -> None:
 
 
 def get_dict_from_file(route: str) -> dict[str, Any] | None:
+    """Return the first stored endpoint matching the route, or None if not found."""
     endpoints_file = Path(work_path.path) / "milk-man" / "endpoints.json"
     for endpoint in _read_endpoints(endpoints_file):
         if isinstance(endpoint.get("route"), str) and _route_key(
@@ -311,6 +346,11 @@ def get_dict_from_file(route: str) -> dict[str, Any] | None:
 
 
 def update_endpoint(route: str, **updates: Any) -> dict | None:
+    """Update (or create) the endpoint for a route with the given fields.
+
+    Used by the traffic proxy. Returns None when no endpoint matches and no
+    method was given to create one; otherwise returns the saved endpoint.
+    """
     endpoints_file = Path(work_path.path) / "milk-man" / "endpoints.json"
     existing_data = _deduplicate_endpoints(_read_endpoints(endpoints_file))
     method = _method_key(updates.get("method"))

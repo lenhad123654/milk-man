@@ -19,3 +19,5 @@ milk-man
 endpoints.json
 notes.md
 trash/
+.claude
+.ruff_cache

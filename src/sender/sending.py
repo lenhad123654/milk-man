@@ -11,14 +11,17 @@ NamedTest = tuple[str, TestData]
 
 
 def _tests_file() -> Path:
+    """Return the path of the active project's tester.json."""
     return Path(work_path.path) / "milk-man" / "tester.json"
 
 
 def check_exists() -> bool:
+    """Return True if tester.json exists."""
     return _tests_file().exists()
 
 
 def get_all_tests() -> dict[str, TestData]:
+    """Load all tests from tester.json; {} if missing, or an error string if unreadable."""
     tests_file = _tests_file()
     if not tests_file.exists():
         return {}
@@ -31,6 +34,10 @@ def get_all_tests() -> dict[str, TestData]:
 
 
 def _send_named_test(test_name: str, test_data: TestData) -> str:
+    """Send one test's HTTP request and return a result message.
+
+    If the test has an 'expected' value, the response is validated against it.
+    """
     url = test_data.get("url")
     method = test_data.get("method", "GET").upper()
     headers = test_data.get("headers", {})
@@ -53,6 +60,7 @@ def _send_named_test(test_name: str, test_data: TestData) -> str:
 
 
 def _response_body(response: httpx.Response) -> Any:
+    """Return the response body parsed as JSON, or as text if it is not JSON."""
     try:
         return response.json()
     except ValueError:
@@ -60,6 +68,7 @@ def _response_body(response: httpx.Response) -> Any:
 
 
 def send_all_tests() -> str:
+    """Run every test in tester.json and return the combined results."""
     if not check_exists():
         return "No tests found. Please create a test file first."
 
@@ -71,6 +80,7 @@ def send_all_tests() -> str:
 
 
 def send_test(test_name: str) -> str:
+    """Run one named test from tester.json and return its result."""
     if not check_exists():
         return "No tests found. Please create a test file first."
 
@@ -82,6 +92,7 @@ def send_test(test_name: str) -> str:
 
 
 def send_few_tests(tests: Sequence[NamedTest]) -> str:
+    """Run a sequence of (name, data) tests and return the combined results."""
     if not check_exists():
         return "No tests found. Please create a test file first."
 
@@ -103,6 +114,10 @@ def send_few_tests(tests: Sequence[NamedTest]) -> str:
 def validate_expected_response(
     test_name: str, expected: Any, actual: TestData
 ) -> str:
+    """Compare an actual response to the expected one and return a PASSED/FAILED message.
+
+    An integer expected value is treated as just a status code.
+    """
     if isinstance(expected, int):
         if expected == actual.get("status_code"):
             return f"[green]PASSED[/] '{test_name}'. Response matched expected result."
@@ -119,6 +134,7 @@ def validate_expected_response(
 
 
 def make_templates() -> str:
+    """Generate tester.json test templates from endpoints.json."""
     templates_file = Path(work_path.path) / "milk-man" / "tester.json"
     endpoints_file = Path(work_path.path) / "milk-man" / "endpoints.json"
 

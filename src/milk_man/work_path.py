@@ -6,6 +6,7 @@ path = os.getcwd()
 
 
 def change_path(new_path: str) -> str:
+    """Change the active project directory; return the path, or an error string on failure."""
     try:
         expanded = os.path.expanduser(new_path)
         os.chdir(expanded)

@@ -9,6 +9,7 @@ console = Console()
 
 
 def execute_request(request: str) -> str | list[str] | dict | None:
+    """Tokenize a REPL input line, apply command aliases, and dispatch it to the command handler."""
     is_posix = sys.platform != "win32"
     try:
         parts = shlex.split(request, posix=is_posix)
@@ -37,6 +38,7 @@ def execute_request(request: str) -> str | list[str] | dict | None:
 
 
 def main() -> None:
+    """Run the interactive REPL loop until the user exits."""
     console.print("[bold purple]Milk man[/]")
     console.print("[dim]Use 'help' for assistance.\n")
 

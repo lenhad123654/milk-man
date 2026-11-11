@@ -13,6 +13,10 @@ from sender.sending import send_all_tests, send_test, make_templates
 
 
 def main(command: str, args: list[str]) -> str | list[str] | None:
+    """Dispatch a command and its arguments to the matching feature.
+
+    Returns a string, list, or dict for display; errors start with 'Error:'.
+    """
     if command == "scan":
         framework = args[0].lower() if args else "django"
         if framework == "django":

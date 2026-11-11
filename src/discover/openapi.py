@@ -14,6 +14,10 @@ def _resolve_reference(
     document: dict[str, Any],
     resolving: tuple[str, ...] = (),
 ) -> Any:
+    """Recursively inline local $ref references in an OpenAPI value.
+
+    Raises ValueError for remote, missing, or circular references.
+    """
     if isinstance(value, list):
         return [_resolve_reference(item, document, resolving) for item in value]
     if not isinstance(value, dict):
@@ -49,6 +53,10 @@ def _resolve_reference(
 
 
 def _load_document(spec_path: Path) -> dict[str, Any]:
+    """Read and validate an OpenAPI 3.0/3.1 JSON or YAML file.
+
+    Raises ValueError if the file is unreadable or not a valid specification.
+    """
     try:
         with spec_path.open("r", encoding="utf-8") as file:
             if spec_path.suffix.lower() in {".yaml", ".yml"}:
@@ -73,6 +81,11 @@ def _request_schema(
     path_item: dict[str, Any],
     document: dict[str, Any],
 ) -> dict[str, Any]:
+    """Return the request schema for an operation.
+
+    Uses the request body schema if present, otherwise falls back to a
+    mapping of parameter names to their schemas.
+    """
     request_body = operation.get("requestBody", path_item.get("requestBody"))
     if isinstance(request_body, dict):
         content = request_body.get("content")
@@ -108,6 +121,9 @@ def _response_details(
     operation: dict[str, Any],
     document: dict[str, Any],
 ) -> tuple[int | None, dict[str, Any] | None]:
+    """Return (status code, schema) for the lowest 2xx response of an operation,
+    or (None, None) if there is none.
+    """
     responses = operation.get("responses")
     if not isinstance(responses, dict):
         return None, None

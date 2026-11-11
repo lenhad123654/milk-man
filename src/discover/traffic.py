@@ -33,20 +33,24 @@ HOP_BY_HOP_HEADERS = {
 
 
 def proxy_port() -> int:
+    """Return the port the proxy listens on (MILK_MAN_PROXY_PORT or the default)."""
     return int(os.environ.get("MILK_MAN_PROXY_PORT", str(DEFAULT_PROXY_PORT)))
 
 
 def proxy_is_listening(port: int) -> bool:
+    """Return True if something is accepting connections on the local port."""
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as connection:
         connection.settimeout(0.2)
         return connection.connect_ex(("127.0.0.1", port)) == 0
 
 
 def _proxy_pid_file() -> pathlib.Path:
+    """Return the path of the file that stores the proxy's process ID."""
     return pathlib.Path(work_path.path) / "milk-man" / ".proxy.pid"
 
 
 def _save_proxy_pid(pid: int) -> None:
+    """Write the proxy's process ID to the PID file, ignoring write errors."""
     try:
         pid_file = _proxy_pid_file()
         pid_file.parent.mkdir(parents=True, exist_ok=True)
@@ -56,6 +60,7 @@ def _save_proxy_pid(pid: int) -> None:
 
 
 def _remove_proxy_pid() -> None:
+    """Delete the PID file if it exists, ignoring errors."""
     try:
         pid_file = _proxy_pid_file()
         if pid_file.exists():
@@ -65,6 +70,7 @@ def _remove_proxy_pid() -> None:
 
 
 def _read_proxy_pid() -> int | None:
+    """Return the saved proxy process ID, or None if missing or invalid."""
     try:
         pid_file = _proxy_pid_file()
         if pid_file.exists():
@@ -77,6 +83,7 @@ def _read_proxy_pid() -> int | None:
 
 
 def _is_process_alive(process_id: int) -> bool:
+    """Return True if a process with this ID exists."""
     try:
         os.kill(process_id, 0)
         return True
@@ -86,6 +93,10 @@ def _is_process_alive(process_id: int) -> bool:
 
 def _get_listening_pid(port: int) -> int | None:
     # 1. Check PID file if it exists and process is still alive and listening
+    """Find the ID of the process listening on a port.
+
+    Tries the PID file, then ss (Linux), lsof (macOS/Unix), and netstat (Windows).
+    """
     saved_pid = _read_proxy_pid()
     if saved_pid is not None and proxy_is_listening(port):
         if _is_process_alive(saved_pid):
@@ -142,6 +153,7 @@ def _get_listening_pid(port: int) -> int | None:
 
 def _get_process_cmdline(process_id: int) -> str:
     # 1. On Linux, check /proc/{pid}/cmdline
+    """Return the command line of a process using /proc, ps, or PowerShell, or '' if unknown."""
     proc_cmdline = pathlib.Path(f"/proc/{process_id}/cmdline")
     if proc_cmdline.exists():
         try:
@@ -186,6 +198,7 @@ def _get_process_cmdline(process_id: int) -> str:
 
 
 def _proxy_process_id(port: int) -> int | None:
+    """Return the listening process ID on the port only if it looks like this proxy, else None."""
     process_id = _get_listening_pid(port)
     if process_id is None:
         return None
@@ -205,6 +218,7 @@ def _proxy_process_id(port: int) -> int | None:
 
 
 def _close_proxy_process() -> None:
+    """Stop the traffic proxy, whether started by this session or found via its port, and clear the PID file."""
     global proxy_process
     process_id = (
         proxy_process.pid
@@ -251,6 +265,10 @@ def _close_proxy_process() -> None:
     _remove_proxy_pid()
 
 async def build_body(request: Request) -> dict[str, Any]:
+    """Build a dict of the request's query parameters and JSON/form payload for recording.
+
+    Repeated keys become lists and uploaded files are replaced by filenames.
+    """
     body: dict[str, Any] = {}
 
     for key, value in request.query_params.multi_items():
@@ -291,6 +309,7 @@ async def build_body(request: Request) -> dict[str, Any]:
 
 
 def file_handler(value: Any) -> Any:
+    """Recursively make a value safe to store: uploads become filenames and bytes become text."""
     if isinstance(value, UploadFile):
         return value.filename
     if isinstance(value, list):
@@ -303,6 +322,7 @@ def file_handler(value: Any) -> Any:
 
 
 def upstream_headers(request: Request) -> dict[str, str]:
+    """Return the request headers that are safe to forward, dropping hop-by-hop headers."""
     return {
         key: value
         for key, value in request.headers.items()
@@ -311,6 +331,7 @@ def upstream_headers(request: Request) -> dict[str, str]:
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
+    """Create the HTTP client for the target API on startup and close it on shutdown."""
     global client
     client_port = get_client_port()
     client = httpx.AsyncClient(base_url=f"http://127.0.0.1:{client_port}")
@@ -325,6 +346,10 @@ app = FastAPI(title="OpenAPI Traffic Proxy", lifespan=lifespan)
 
 
 def app_choices(choice: str, client_port: int) -> FastAPI:
+    """Open, close, or report the status of the traffic proxy subprocess.
+
+    choice is 'open', 'close', or 'status'; client_port is the target API port.
+    """
     global proxy_process
     project_path = work_path.path
     source_path = pathlib.Path(__file__).resolve().parents[1]
@@ -392,6 +417,7 @@ def app_choices(choice: str, client_port: int) -> FastAPI:
     methods=["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS", "HEAD"],
 )
 async def proxy_request(request: Request) -> Response:
+    """Forward any request to the target API, record it via update_endpoint, and return the response."""
     global client
     if client is None:
         return Response(content="Client not initialized", status_code=500)
