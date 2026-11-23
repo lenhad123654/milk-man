@@ -44,15 +44,10 @@ def proxy_is_listening(port: int) -> bool:
         return connection.connect_ex(("127.0.0.1", port)) == 0
 
 
-def _proxy_pid_file() -> pathlib.Path:
-    """Return the path of the file that stores the proxy's process ID."""
-    return pathlib.Path(work_path.path) / "milk-man" / ".proxy.pid"
-
-
 def _save_proxy_pid(pid: int) -> None:
     """Write the proxy's process ID to the PID file, ignoring write errors."""
     try:
-        pid_file = _proxy_pid_file()
+        pid_file = work_path.proxy_pid_file()
         pid_file.parent.mkdir(parents=True, exist_ok=True)
         pid_file.write_text(str(pid), encoding="utf-8")
     except OSError:
@@ -62,7 +57,7 @@ def _save_proxy_pid(pid: int) -> None:
 def _remove_proxy_pid() -> None:
     """Delete the PID file if it exists, ignoring errors."""
     try:
-        pid_file = _proxy_pid_file()
+        pid_file = work_path.proxy_pid_file()
         if pid_file.exists():
             pid_file.unlink(missing_ok=True)
     except OSError:
@@ -72,7 +67,7 @@ def _remove_proxy_pid() -> None:
 def _read_proxy_pid() -> int | None:
     """Return the saved proxy process ID, or None if missing or invalid."""
     try:
-        pid_file = _proxy_pid_file()
+        pid_file = work_path.proxy_pid_file()
         if pid_file.exists():
             content = pid_file.read_text(encoding="utf-8").strip()
             if content.isdigit():

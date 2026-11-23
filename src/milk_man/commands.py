@@ -1,6 +1,6 @@
 from milk_man import work_path
 from discover.scanner import django_scan, flask_scan, fastapi_scan
-from db.database import save_endpoints_to_file, save_fastapi_endpoints_to_file, _clean_endpoints
+from db.database import save_endpoints_to_file, save_fastapi_endpoints_to_file, clean_endpoints
 from db.inspect import get_all, get_details
 from discover.openapi import import_openapi
 from discover.traffic import proxy_is_listening, proxy_port
@@ -117,7 +117,7 @@ def main(command: str, args: list[str]) -> str | list[str] | None:
             return "Error: No args provided for 'file'."
         if args[0].lower() == "clean":
             try:
-                _clean_endpoints()
+                clean_endpoints()
                 return "Endpoints cleaned."
             except Exception as e:
                 return f"Error cleaning endpoints: {e}"

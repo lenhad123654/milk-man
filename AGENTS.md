@@ -93,7 +93,9 @@ milk-man/
 │   │   ├── scripts.py          # Standalone python AST & resolver inspection scripts
 │   │   └── traffic.py          # Cross-platform FastAPI reverse proxy capturing live HTTP traffic
 │   ├── db/                     # Data persistence & query layer
-│   │   ├── database.py         # JSON storage, merging, & deduplication logic
+│   │   ├── database.py         # endpoints.json read/write & public save/update API
+│   │   ├── merge.py            # Merge, lookup & deduplication rules
+│   │   ├── model.py            # Endpoint factory & route/method normalization
 │   │   └── inspect.py          # Formatted query & retrieval for REPL
 │   └── sender/                 # HTTP request execution and test-template generation
 │       ├── __init__.py         # Sender package marker
@@ -103,6 +105,7 @@ milk-man/
     ├── test_app.py
     ├── test_config.py
     ├── test_database.py
+    ├── test_db_helpers.py
     ├── test_inspect.py
     ├── test_openapi.py
     ├── test_scanner.py
@@ -120,14 +123,14 @@ Currently, `src/` contains four top-level packages: `milk_man`, `db`, `discover`
 
 ## 4. The Canonical Data Contract (`endpoints.json`)
 
-All features that create, update, or read endpoints **MUST** adhere strictly to the storage contract defined in `db/database.py`.
+All features that create, update, or read endpoints **MUST** adhere strictly to the storage contract defined in `db/model.py` (record shape) and `db/database.py` (persistence).
 
 ### 4.1 Storage Location Rule
 > [!IMPORTANT]
 > The database file is **NEVER** stored directly at the Milk-Man repository root!  
 > It is stored relative to the active target workspace directory:  
 > `Path(work_path.path) / "milk-man" / "endpoints.json"`  
-> Always resolve paths dynamically through `work_path.path`.
+> Always resolve it with `work_path.endpoints_file()` (likewise `work_path.tester_file()`, `work_path.proxy_pid_file()`, `work_path.data_dir()`).
 
 ### 4.2 Canonical Endpoint Schema
 Each record in `endpoints.json` is a JSON object conforming strictly to this structure:
@@ -150,14 +153,16 @@ Each record in `endpoints.json` is a JSON object conforming strictly to this str
 ```
 
 ### 4.3 Route & Method Normalization
-- **Routes:** Handled via `_route_key(route)`. Strips leading and trailing slashes and guarantees a leading slash (unless root `"/"`).
-- **Methods:** Handled via `_method_key(method)`. Returns uppercase (e.g. `"GET"`) or `None`.
-- **Identity:** An endpoint is uniquely identified by `(_route_key(route), _method_key(method))`.
-- **Methodless Merging:** When an endpoint is discovered via code scanning without a method (`method=None`), and later observed via live traffic with `method="GET"`, the deduplication logic in `database.py` merges the records into the method-specific endpoint.
+- **Routes:** Handled via `db.model.route_key(route)`. Strips leading and trailing slashes and guarantees a leading slash (unless root `"/"`).
+- **Methods:** Handled via `db.model.method_key(method)`. Returns uppercase (e.g. `"GET"`) or `None`.
+- **Identity:** An endpoint is uniquely identified by `(route_key(route), method_key(method))`.
+- **Methodless Merging:** When an endpoint is discovered via code scanning without a method (`method=None`), and later observed via live traffic with `method="GET"`, the deduplication logic in `db/merge.py` merges the records into the method-specific endpoint.
 
 ### 4.4 Data Access Rules
 Do **not** implement custom ad-hoc JSON file writing routines in new modules. Instead:
-- Use `db.database.save_endpoints_to_file(routes, method=None)` for bulk route additions.
+- Use `db.model.new_endpoint(route, method, ...)` to build a record; never write the dict literal by hand.
+- Use `db.database.save_source_endpoints(pairs)` (or the `save_endpoints_to_file(routes, method=None)` wrapper) for routes found in source code.
+- Use `db.database.save_imported_endpoints(endpoints)` for spec imports.
 - Use `db.database.update_endpoint(route, **updates)` for updating endpoint details (such as observed traffic, response status, payloads).
 - Use `db.inspect.get_all()` or `db.inspect.get_details(route)` for read operations.
 

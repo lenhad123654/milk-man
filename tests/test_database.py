@@ -1,5 +1,5 @@
 """
-Tests for db.database — JSON endpoint persistence, merging, and deduplication.
+Tests for db.database, db.merge and db.model — JSON endpoint persistence, merging, and deduplication.
 
 === WHY THIS FILE HAS THE MOST TESTS ===
 database.py contains the most complex logic in the project (~170 lines of
@@ -10,7 +10,7 @@ the more tests it needs. If you can't immediately tell whether a function
 is correct, write tests until you can.
 
 === TESTING PURE FUNCTIONS vs. STATEFUL FUNCTIONS ===
-- Pure functions (_route_key, _method_key): Easy to test. Same input always
+- Pure functions (route_key, method_key): Easy to test. Same input always
   gives same output. No setup needed. Test many inputs via parametrize.
 - Stateful functions (save_endpoints_to_file, update_endpoint): Need
   filesystem setup/teardown. Use fixtures for this.
@@ -25,19 +25,16 @@ import json
 import pytest
 from pathlib import Path
 from db.database import (
-    _route_key,
-    _method_key,
-    _merge_dicts,
-    _merge_endpoint_data,
-    _deduplicate_endpoints,
     save_endpoints_to_file,
     update_endpoint,
     get_dict_from_file,
 )
+from db.merge import deduplicate_endpoints, merge_endpoint_data, merge_update
+from db.model import method_key, route_key
 
 
 # ============================================================================
-# Tests for _route_key — route normalization
+# Tests for route_key — route normalization
 # ============================================================================
 
 
@@ -68,11 +65,11 @@ class TestRouteKey:
         ids=lambda pair: f"{pair}" if isinstance(pair, str) else None,
     )
     def test_route_key(self, raw: str, expected: str):
-        assert _route_key(raw) == expected
+        assert route_key(raw) == expected
 
 
 # ============================================================================
-# Tests for _method_key — HTTP method normalization
+# Tests for method_key — HTTP method normalization
 # ============================================================================
 
 
@@ -88,35 +85,35 @@ class TestMethodKey:
         ],
     )
     def test_method_key(self, raw, expected):
-        assert _method_key(raw) == expected
+        assert method_key(raw) == expected
 
 
 # ============================================================================
-# Tests for _merge_dicts — generic dict merging
+# Tests for merge_update — generic dict merging
 # ============================================================================
 
 
 class TestMergeDicts:
     """
     === TESTING MUTATION ===
-    _merge_dicts modifies 'existing' in place. When testing mutation:
+    merge_update modifies 'existing' in place. When testing mutation:
     1. Create the input dict
     2. Call the function
     3. Assert the input dict has changed as expected
 
-    Don't just check the return value — _merge_dicts returns None.
+    Don't just check the return value — merge_update returns None.
     The side effect IS the purpose of the function.
     """
 
     def test_simple_key_override(self):
         existing = {"a": 1, "b": 2}
-        _merge_dicts(existing, {"b": 99, "c": 3})
+        merge_update(existing, {"b": 99, "c": 3})
         assert existing == {"a": 1, "b": 99, "c": 3}
 
     def test_nested_dict_merge(self):
         """Nested dicts should be merged recursively, not replaced."""
         existing = {"meta": {"source": "scan", "version": 1}}
-        _merge_dicts(existing, {"meta": {"version": 2}})
+        merge_update(existing, {"meta": {"version": 2}})
         # "source" should still be there — it was merged, not overwritten
         assert existing == {"meta": {"source": "scan", "version": 2}}
 
@@ -126,7 +123,7 @@ class TestMergeDicts:
         it stays observed even if a later merge says False.
         """
         existing = {"observed_by": {"source_code": True, "live_traffic": False}}
-        _merge_dicts(existing, {"observed_by": {"live_traffic": True}})
+        merge_update(existing, {"observed_by": {"live_traffic": True}})
 
         assert existing["observed_by"]["source_code"] is True
         assert existing["observed_by"]["live_traffic"] is True
@@ -134,19 +131,19 @@ class TestMergeDicts:
     def test_observed_by_does_not_unset_true(self):
         """A True flag should never be overwritten to False."""
         existing = {"observed_by": {"live_traffic": True}}
-        _merge_dicts(existing, {"observed_by": {"live_traffic": False}})
+        merge_update(existing, {"observed_by": {"live_traffic": False}})
 
         assert existing["observed_by"]["live_traffic"] is True
 
     def test_empty_updates(self):
         """Merging nothing should change nothing."""
         existing = {"a": 1}
-        _merge_dicts(existing, {})
+        merge_update(existing, {})
         assert existing == {"a": 1}
 
 
 # ============================================================================
-# Tests for _merge_endpoint_data — endpoint-specific merging
+# Tests for merge_endpoint_data — endpoint-specific merging
 # ============================================================================
 
 
@@ -155,7 +152,7 @@ class TestMergeEndpointData:
     def test_skips_route_and_method(self):
         """route and method should never be overwritten by a merge."""
         existing = {"route": "/old", "method": "GET", "body": {}}
-        _merge_endpoint_data(existing, {"route": "/new", "method": "POST", "body": {"key": "val"}})
+        merge_endpoint_data(existing, {"route": "/new", "method": "POST", "body": {"key": "val"}})
 
         assert existing["route"] == "/old"
         assert existing["method"] == "GET"
@@ -167,27 +164,27 @@ class TestMergeEndpointData:
         This protects against partial updates wiping out known information.
         """
         existing = {"route": "/api", "response_body": '{"ok": true}'}
-        _merge_endpoint_data(existing, {"response_body": None})
+        merge_endpoint_data(existing, {"response_body": None})
 
         assert existing["response_body"] == '{"ok": true}'
 
     def test_does_set_new_keys_even_if_empty(self):
         """But if the key doesn't exist yet, even empty values should be set."""
         existing = {"route": "/api"}
-        _merge_endpoint_data(existing, {"response_body": None})
+        merge_endpoint_data(existing, {"response_body": None})
 
         assert "response_body" in existing
 
 
 # ============================================================================
-# Tests for _deduplicate_endpoints — the most complex function
+# Tests for deduplicate_endpoints — the most complex function
 # ============================================================================
 
 
 class TestDeduplicateEndpoints:
     """
     === TESTING COMPLEX LOGIC ===
-    _deduplicate_endpoints has multiple code paths:
+    deduplicate_endpoints has multiple code paths:
     1. Endpoints with unique route+method → kept as-is
     2. Duplicate route+method → merged together
     3. A methodless entry + method-specific entries → methodless is absorbed
@@ -201,7 +198,7 @@ class TestDeduplicateEndpoints:
             {"route": "/api/a", "method": "GET"},
             {"route": "/api/b", "method": "POST"},
         ]
-        result = _deduplicate_endpoints(endpoints)
+        result = deduplicate_endpoints(endpoints)
 
         assert len(result) == 2
 
@@ -211,7 +208,7 @@ class TestDeduplicateEndpoints:
             {"route": "/api/users", "method": "GET", "response_status": 200},
             {"route": "/api/users", "method": "GET", "response_body": '{"data": []}'},
         ]
-        result = _deduplicate_endpoints(endpoints)
+        result = deduplicate_endpoints(endpoints)
 
         assert len(result) == 1
         assert result[0]["response_status"] == 200
@@ -223,7 +220,7 @@ class TestDeduplicateEndpoints:
             {"route": "/api/users", "method": "GET"},
             {"route": "/api/users", "method": "POST"},
         ]
-        result = _deduplicate_endpoints(endpoints)
+        result = deduplicate_endpoints(endpoints)
 
         assert len(result) == 2
 
@@ -245,7 +242,7 @@ class TestDeduplicateEndpoints:
                 "observed_by": {"live_traffic": True},
             },
         ]
-        result = _deduplicate_endpoints(endpoints)
+        result = deduplicate_endpoints(endpoints)
 
         assert len(result) == 1
         assert result[0]["method"] == "GET"
@@ -256,13 +253,13 @@ class TestDeduplicateEndpoints:
             {"route": "/api/users", "method": "GET"},
             {"route": "/api/users/", "method": "GET"},
         ]
-        result = _deduplicate_endpoints(endpoints)
+        result = deduplicate_endpoints(endpoints)
 
         assert len(result) == 1
 
     def test_empty_list(self):
         """Edge case: empty input should return empty output."""
-        assert _deduplicate_endpoints([]) == []
+        assert deduplicate_endpoints([]) == []
 
     def test_endpoint_without_route_kept_as_is(self):
         """
@@ -270,7 +267,7 @@ class TestDeduplicateEndpoints:
         They should be kept but not deduplicated.
         """
         endpoints = [{"method": "GET"}]
-        result = _deduplicate_endpoints(endpoints)
+        result = deduplicate_endpoints(endpoints)
 
         assert len(result) == 1
 

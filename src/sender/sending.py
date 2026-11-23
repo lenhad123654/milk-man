@@ -1,6 +1,5 @@
 import json
 from collections.abc import Mapping, Sequence
-from pathlib import Path
 from typing import Any
 import httpx
 from milk_man import work_path
@@ -10,19 +9,14 @@ TestData = Mapping[str, Any]
 NamedTest = tuple[str, TestData]
 
 
-def _tests_file() -> Path:
-    """Return the path of the active project's tester.json."""
-    return Path(work_path.path) / "milk-man" / "tester.json"
-
-
 def check_exists() -> bool:
     """Return True if tester.json exists."""
-    return _tests_file().exists()
+    return work_path.tester_file().exists()
 
 
 def get_all_tests() -> dict[str, TestData]:
     """Load all tests from tester.json; {} if missing, or an error string if unreadable."""
-    tests_file = _tests_file()
+    tests_file = work_path.tester_file()
     if not tests_file.exists():
         return {}
 
@@ -135,8 +129,8 @@ def validate_expected_response(
 
 def make_templates() -> str:
     """Generate tester.json test templates from endpoints.json."""
-    templates_file = Path(work_path.path) / "milk-man" / "tester.json"
-    endpoints_file = Path(work_path.path) / "milk-man" / "endpoints.json"
+    templates_file = work_path.tester_file()
+    endpoints_file = work_path.endpoints_file()
 
     if not endpoints_file.exists():
         return "Error: No endpoints.json found. Run a scan or import first."

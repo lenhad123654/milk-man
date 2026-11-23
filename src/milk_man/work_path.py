@@ -1,8 +1,31 @@
 import os
 import sys
+from pathlib import Path
 
 
 path = os.getcwd()
+
+DATA_DIR_NAME = "milk-man"
+
+
+def data_dir() -> Path:
+    """Return the active project's milk-man data directory."""
+    return Path(path) / DATA_DIR_NAME
+
+
+def endpoints_file() -> Path:
+    """Return the path of the active project's endpoints.json."""
+    return data_dir() / "endpoints.json"
+
+
+def tester_file() -> Path:
+    """Return the path of the active project's tester.json."""
+    return data_dir() / "tester.json"
+
+
+def proxy_pid_file() -> Path:
+    """Return the path of the file that stores the traffic proxy's process ID."""
+    return data_dir() / ".proxy.pid"
 
 
 def change_path(new_path: str) -> str:

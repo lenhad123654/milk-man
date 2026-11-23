@@ -5,6 +5,7 @@ from typing import Any
 import yaml
 
 from db.database import save_imported_endpoints
+from db.model import new_endpoint
 
 _HTTP_METHODS = {"GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS", "HEAD"}
 
@@ -172,18 +173,14 @@ def import_openapi(spec_path: str | Path) -> list[dict[str, Any]]:
                 continue
             response_status, response_body = _response_details(operation, document)
             imported.append(
-                {
-                    "route": route,
-                    "method": method.upper(),
-                    "body": _request_schema(operation, path_item, document),
-                    "observed_by": {
-                        "source_code": False,
-                        "live_traffic": False,
-                        "imported": True,
-                    },
-                    "response_body": response_body,
-                    "response_status": response_status,
-                }
+                new_endpoint(
+                    route,
+                    method,
+                    imported=True,
+                    body=_request_schema(operation, path_item, document),
+                    response_body=response_body,
+                    response_status=response_status,
+                )
             )
 
     save_imported_endpoints(imported)
