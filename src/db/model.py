@@ -1,16 +1,35 @@
 """Endpoint record shape and normalization helpers for endpoints.json."""
 
 import json
+import re
 from typing import Any
 
 Endpoint = dict[str, Any]
 
 IGNORED_ROUTE_PREFIXES = ("/static/", "/media/")
+VAR_SEGMENT = "**var**"
+# Django/Flask "<int:pk>", regex "(?P<pk>...)", and FastAPI/OpenAPI "{id}" placeholders.
+_PATH_VARIABLE = re.compile(r"<[^<>]+>|\{[^{}]+\}")
+
+
+def variable_route(route: str) -> str:
+    """Replace every path segment that holds a variable with "**var**".
+
+    "users/<int:pk>/" becomes "users/**var**/", "/items/{item_id}" becomes
+    "/items/**var**", and regex anchors from Django re_path ("^", "$") are dropped.
+    """
+    route = route.lstrip("^").rstrip("$")
+    return "/".join(
+        VAR_SEGMENT if _PATH_VARIABLE.search(segment) else segment
+        for segment in route.split("/")
+    )
 
 
 def route_key(route: str) -> str:
-    """Normalize a route to a single leading slash with no trailing slash."""
-    normalized_route = route.strip("/")
+    """Normalize a route to a single leading slash with no trailing slash,
+    with variable segments replaced by "**var**".
+    """
+    normalized_route = variable_route(route).strip("/")
     return f"/{normalized_route}" if normalized_route else "/"
 
 
@@ -57,7 +76,7 @@ def new_endpoint(
 ) -> Endpoint:
     """Build an endpoint record that follows the canonical endpoints.json schema."""
     return {
-        "route": route,
+        "route": variable_route(route),
         "method": method_key(method),
         "body": body if body is not None else {},
         "observed_by": {

@@ -28,6 +28,41 @@ from db.model import (
 from milk_man import work_path
 
 
+def match_var_endpoints(route1: str) -> str | None:
+    """Return the stored route in endpoints.json that matches route1 via path variables.
+
+    A "**var**" segment in a stored route matches any single segment. For example,
+    if route1 is "/users/123" and endpoints.json contains "/users/**var**", this
+    returns "/users/**var**". Returns None if route1 is stored literally or nothing
+    matches.
+    """
+    route1 = route_key(route1)
+    stored_routes = {
+        route_key(e["route"]) for e in _read_endpoints(work_path.endpoints_file())
+    }
+    if route1 in stored_routes:
+        return None
+
+    split_route1 = route1.split("/")
+
+    def specificity(stored_route: str) -> tuple[tuple[bool, ...], str]:
+        # Literal segments beat "**var**", earliest segment first, so
+        # "/users/**var**/settings" wins over "/users/**var**/**var**".
+        return tuple(s == "**var**" for s in stored_route.split("/")), stored_route
+
+    for stored_route in sorted(stored_routes, key=specificity):
+        split_endpoint = stored_route.split("/")
+        if "**var**" not in split_endpoint or len(split_endpoint) != len(split_route1):
+            continue
+        if all(
+            stored == "**var**" or stored == actual
+            for stored, actual in zip(split_endpoint, split_route1)
+        ):
+            return stored_route
+
+    return None
+
+
 def _read_endpoints(endpoints_file: Path) -> list[Endpoint]:
     """Load the endpoint list from the file; return [] if it does not exist."""
     if not endpoints_file.exists():
@@ -44,7 +79,9 @@ def _write_endpoints(endpoints_file: Path, endpoints: list[Endpoint]) -> None:
     normalizing body/response_body to dicts.
     """
     endpoints_file.parent.mkdir(parents=True, exist_ok=True)
-    endpoints = [endpoint for endpoint in endpoints if not is_ignored_endpoint(endpoint)]
+    endpoints = [
+        endpoint for endpoint in endpoints if not is_ignored_endpoint(endpoint)
+    ]
     for endpoint in endpoints:
         for field in ("body", "response_body"):
             if field in endpoint:
@@ -174,8 +211,7 @@ def update_endpoint(route: str, **updates: Any) -> Endpoint | None:
                     for e in candidates
                 ),
                 imported=any(
-                    e.get("observed_by", {}).get("imported", False)
-                    for e in candidates
+                    e.get("observed_by", {}).get("imported", False) for e in candidates
                 ),
             )
             endpoints.append(endpoint)

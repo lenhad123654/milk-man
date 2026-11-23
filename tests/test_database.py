@@ -513,3 +513,113 @@ class TestGetDictFromFile:
         # Trailing slash should still match
         result = get_dict_from_file("/api/users/")
         assert result is not None
+
+
+class TestMatchVarEndpoints:
+    @pytest.mark.parametrize(
+        "request_path, expected",
+        [
+            ("/users/123", "/users/**var**"),
+            ("/users/123/", "/users/**var**"),
+            ("/users/7/posts/9", "/users/**var**/posts/**var**"),
+            ("/users/me", None),  # stored literally, so no variable match
+            ("/users", None),
+            ("/users/1/extra", None),
+            ("/orders/1", None),
+        ],
+    )
+    def test_matches_variable_segments(self, fake_project, seed_endpoints, request_path, expected):
+        from db.database import match_var_endpoints
+
+        seed_endpoints(
+            [
+                {"route": "/users", "method": "GET"},
+                {"route": "/users/me", "method": "GET"},
+                {"route": "/users/**var**", "method": "GET"},
+                {"route": "/users/**var**/posts/**var**", "method": "GET"},
+            ]
+        )
+        assert match_var_endpoints(request_path) == expected
+
+    @pytest.mark.parametrize(
+        "request_path, expected",
+        [
+            ("/users/7/settings", "/users/**var**/settings"),
+            ("/users/7/anything", "/users/**var**/**var**"),
+            ("/users/me/7", "/users/me/**var**"),
+            ("/users/9/7", "/users/**var**/**var**"),
+        ],
+    )
+    def test_prefers_most_specific_route(
+        self, fake_project, seed_endpoints, request_path, expected
+    ):
+        from db.database import match_var_endpoints
+
+        seed_endpoints(
+            [
+                {"route": "/users/**var**/**var**", "method": "GET"},
+                {"route": "/users/**var**/settings", "method": "GET"},
+                {"route": "/users/me/**var**", "method": "GET"},
+            ]
+        )
+        assert match_var_endpoints(request_path) == expected
+
+    def test_no_file_returns_none(self, fake_project):
+        from db.database import match_var_endpoints
+
+        assert match_var_endpoints("/users/1") is None
+
+
+class TestVariableRoute:
+    @pytest.mark.parametrize(
+        "route, expected",
+        [
+            ("users/<int:pk>/", "users/**var**/"),  # Django path / Flask
+            ("/users/<username>", "/users/**var**"),  # Flask untyped
+            ("/items/{item_id}", "/items/**var**"),  # FastAPI / OpenAPI
+            ("^users/(?P<pk>[0-9]+)/$", "users/**var**/"),  # Django re_path
+            ("/a/<int:x>/b/{y}", "/a/**var**/b/**var**"),
+            ("/users/me", "/users/me"),
+            ("/", "/"),
+        ],
+    )
+    def test_variable_route(self, route, expected):
+        from db.model import variable_route
+
+        assert variable_route(route) == expected
+
+    def test_route_key_normalizes_variables(self):
+        from db.model import route_key
+
+        assert route_key("users/<int:pk>/") == route_key("/users/{id}") == "/users/**var**"
+
+    def test_new_endpoint_stores_var_route(self):
+        from db.model import new_endpoint
+
+        assert new_endpoint("users/<int:pk>/", "GET")["route"] == "users/**var**/"
+
+
+class TestVariableRouteEndToEnd:
+    def test_scanned_route_receives_live_traffic(self, fake_project, endpoints_file):
+        from db.database import match_var_endpoints, save_endpoints_to_file, update_endpoint
+
+        save_endpoints_to_file(["users/<int:pk>/"], method="GET")
+        route = match_var_endpoints("/users/42") or "/users/42"
+        update_endpoint(route, method="GET", observed_by={"live_traffic": True})
+
+        data = json.loads(endpoints_file.read_text(encoding="utf-8"))
+        assert len(data) == 1
+        assert route_key(data[0]["route"]) == "/users/**var**"
+        assert data[0]["observed_by"]["source_code"] is True
+        assert data[0]["observed_by"]["live_traffic"] is True
+
+    def test_openapi_and_source_routes_merge(self, fake_project, endpoints_file):
+        from db.database import save_endpoints_to_file, save_imported_endpoints
+
+        save_endpoints_to_file(["/items/<int:item_id>"], method="GET")
+        save_imported_endpoints([{"route": "/items/{item_id}", "method": "GET"}])
+
+        data = json.loads(endpoints_file.read_text(encoding="utf-8"))
+        assert len(data) == 1
+        assert data[0]["observed_by"]["imported"] is True
+        assert data[0]["observed_by"]["source_code"] is True

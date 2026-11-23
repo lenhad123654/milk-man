@@ -10,7 +10,7 @@ from contextlib import asynccontextmanager
 from typing import Any
 from fastapi import FastAPI, Path, Request, Response
 import httpx
-from db.database import update_endpoint
+from db.database import match_var_endpoints, update_endpoint
 from milk_man import work_path
 from milk_man.config import get_client_port
 from starlette.datastructures import UploadFile
@@ -436,8 +436,9 @@ async def proxy_request(request: Request) -> Response:
             response_body.decode("utf-8", errors="replace") if response_body else None
         )
 
+        recorded_route = match_var_endpoints(request.url.path) or request.url.path
         update_endpoint(
-            route=request.url.path,
+            route=recorded_route,
             **{
                 "method": request.method,
                 "body": recorded_body,
