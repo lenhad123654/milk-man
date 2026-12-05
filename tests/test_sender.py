@@ -61,3 +61,31 @@ def test_validate_expected_response():
 
     mismatch = {"status_code": 200, "body": {"status": "error"}}
     assert "FAILED" in sending.validate_expected_response("test-4", expected, mismatch)
+
+
+def test_make_templates_uses_example_route_as_url(fake_project, seed_endpoints):
+    seed_endpoints([
+        {"route": "/users/**var**", "method": "GET", "example_route": "/users/42"},
+        {"route": "/orders/**var**", "method": "GET", "example_route": None},
+    ])
+
+    sending.make_templates()
+
+    content = json.loads(work_path.tester_file().read_text(encoding="utf-8"))
+    assert content["users-**var**-get"]["url"] == "/users/42"
+    assert content["orders-**var**-get"]["url"] == "/orders/**var**"
+
+
+def test_make_templates_expects_documented_status_until_traffic_is_seen(
+    fake_project, seed_endpoints
+):
+    seed_endpoints([
+        {"route": "/pets/**var**", "method": "DELETE", "response_status": None, "documented_status": 204},
+        {"route": "/pets/**var**", "method": "PUT", "response_status": 200, "documented_status": 201},
+    ])
+
+    sending.make_templates()
+
+    content = json.loads(work_path.tester_file().read_text(encoding="utf-8"))
+    assert content["pets-**var**-delete"]["expected"]["status_code"] == 204
+    assert content["pets-**var**-put"]["expected"]["status_code"] == 200

@@ -151,11 +151,14 @@ def make_templates() -> str:
             method = endpoint.get("method", "GET") or "GET"
             test_name = f"{clean_route}-{method.lower()}"
             test_data = {
-                "url": endpoint.get("route", "/"),
+                "url": endpoint.get("example_route") or endpoint.get("route", "/"),
                 "method": method,
                 "body": endpoint.get("body", None),
                 "expected": {
-                    "status_code": endpoint.get("response_status") or endpoint.get("status_code", 200),
+                    # Observed status first, then the documented one, then 200.
+                    "status_code": endpoint.get("response_status")
+                    or endpoint.get("documented_status")
+                    or endpoint.get("status_code", 200),
                 },
             }
             write_data.update({test_name: test_data})
