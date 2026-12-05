@@ -8,6 +8,8 @@ Endpoint = dict[str, Any]
 
 IGNORED_ROUTE_PREFIXES = ("/static/", "/media/")
 VAR_SEGMENT = "**var**"
+# Fields only an imported spec sets; live traffic never changes them.
+DOCUMENTED_FIELDS = ("body_schema", "response_schema", "documented_status")
 # Django/Flask "<int:pk>", regex "(?P<pk>...)", and FastAPI/OpenAPI "{id}" placeholders.
 _PATH_VARIABLE = re.compile(r"<[^<>]+>|\{[^{}]+\}")
 
@@ -73,8 +75,18 @@ def new_endpoint(
     body: dict[str, Any] | None = None,
     response_body: dict[str, Any] | str | None = None,
     response_status: int | None = None,
+    body_schema: dict[str, Any] | None = None,
+    response_schema: dict[str, Any] | None = None,
+    documented_status: int | None = None,
+    example_route: str | None = None,
 ) -> Endpoint:
-    """Build an endpoint record that follows the canonical endpoints.json schema."""
+    """Build an endpoint record that follows the canonical endpoints.json schema.
+
+    body/response_body/response_status hold the latest live-traffic sample;
+    body_schema/response_schema/documented_status hold what an imported spec
+    documents and are never changed by traffic. example_route is the latest
+    concrete path seen for a "**var**" route.
+    """
     return {
         "route": route_key(route),
         "method": method_key(method),
@@ -86,4 +98,8 @@ def new_endpoint(
         },
         "response_body": response_body,
         "response_status": response_status,
+        "body_schema": body_schema,
+        "response_schema": response_schema,
+        "documented_status": documented_status,
+        "example_route": example_route,
     }

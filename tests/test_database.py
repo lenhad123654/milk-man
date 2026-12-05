@@ -452,6 +452,16 @@ def test_scanned_routes_are_stored_normalized(endpoints_file, scanned, stored):
     assert [e["route"] for e in saved(endpoints_file)] == [stored]
 
 
+def test_scanned_record_carries_empty_documented_and_example_fields(endpoints_file):
+    save_endpoints_to_file(["/users/<int:pk>"], method="GET")
+
+    [record] = saved(endpoints_file)
+    assert record["body_schema"] is None
+    assert record["response_schema"] is None
+    assert record["documented_status"] is None
+    assert record["example_route"] is None
+
+
 def pre_change_record(route: str) -> dict:
     """A record in the shape older versions of Milk-Man wrote."""
     return {
@@ -461,6 +471,23 @@ def pre_change_record(route: str) -> dict:
         "observed_by": {"source_code": True, "live_traffic": False, "imported": False},
         "response_body": None,
         "response_status": None,
+    }
+
+
+def test_writing_fills_in_fields_missing_from_older_records(
+    endpoints_file, seed_endpoints
+):
+    seed_endpoints([pre_change_record("/users/**var**")])
+
+    clean_endpoints()
+
+    [record] = saved(endpoints_file)
+    added = {k: record[k] for k in ("body_schema", "response_schema", "documented_status", "example_route")}
+    assert added == {
+        "body_schema": None,
+        "response_schema": None,
+        "documented_status": None,
+        "example_route": None,
     }
 
 

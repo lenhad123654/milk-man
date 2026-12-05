@@ -51,6 +51,10 @@ class TestNewEndpoint:
             },
             "response_body": None,
             "response_status": None,
+            "body_schema": None,
+            "response_schema": None,
+            "documented_status": None,
+            "example_route": None,
         }
 
     def test_stores_var_route(self):

@@ -18,6 +18,7 @@ from db.merge import (
     same_route,
 )
 from db.model import (
+    DOCUMENTED_FIELDS,
     Endpoint,
     body_as_dict,
     is_ignored_endpoint,
@@ -76,8 +77,8 @@ def _read_endpoints(endpoints_file: Path) -> list[Endpoint]:
 
 def _write_endpoints(endpoints_file: Path, endpoints: list[Endpoint]) -> None:
     """Write endpoints to the file as JSON, skipping ignored routes,
-    normalizing body/response_body to dicts, and rewriting routes written by
-    older versions to route_key() form.
+    normalizing body/response_body to dicts, and bringing records written by
+    older versions up to date (route_key() routes, every field present).
     """
     endpoints_file.parent.mkdir(parents=True, exist_ok=True)
     for endpoint in endpoints:
@@ -90,6 +91,8 @@ def _write_endpoints(endpoints_file: Path, endpoints: list[Endpoint]) -> None:
         for field in ("body", "response_body"):
             if field in endpoint:
                 endpoint[field] = body_as_dict(endpoint[field])
+        for field in (*DOCUMENTED_FIELDS, "example_route"):
+            endpoint.setdefault(field, None)
     with endpoints_file.open("w", encoding="utf-8") as file:
         json.dump(endpoints, file, indent=4)
         file.write("\n")
