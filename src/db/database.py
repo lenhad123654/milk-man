@@ -75,10 +75,14 @@ def _read_endpoints(endpoints_file: Path) -> list[Endpoint]:
 
 
 def _write_endpoints(endpoints_file: Path, endpoints: list[Endpoint]) -> None:
-    """Write endpoints to the file as JSON, skipping ignored routes and
-    normalizing body/response_body to dicts.
+    """Write endpoints to the file as JSON, skipping ignored routes,
+    normalizing body/response_body to dicts, and rewriting routes written by
+    older versions to route_key() form.
     """
     endpoints_file.parent.mkdir(parents=True, exist_ok=True)
+    for endpoint in endpoints:
+        if isinstance(endpoint.get("route"), str):
+            endpoint["route"] = route_key(endpoint["route"])
     endpoints = [
         endpoint for endpoint in endpoints if not is_ignored_endpoint(endpoint)
     ]

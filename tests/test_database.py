@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 
 from db.database import (
+    clean_endpoints,
     get_dict_from_file,
     match_var_endpoints,
     save_endpoints_to_file,
@@ -431,3 +432,43 @@ def test_openapi_and_source_routes_merge(endpoints_file):
     (endpoint,) = saved(endpoints_file)
     assert endpoint["observed_by"]["imported"] is True
     assert endpoint["observed_by"]["source_code"] is True
+
+
+# --- Route normalization and record shape ---
+
+
+@pytest.mark.parametrize(
+    "scanned, stored",
+    [
+        ("products/", "/products"),
+        ("products/<int:pk>/", "/products/**var**"),
+        ("^articles/(?P<year>[0-9]{4})/$", "/articles/**var**"),
+        ("/orders/<int:order_id>", "/orders/**var**"),
+    ],
+)
+def test_scanned_routes_are_stored_normalized(endpoints_file, scanned, stored):
+    save_endpoints_to_file([scanned])
+
+    assert [e["route"] for e in saved(endpoints_file)] == [stored]
+
+
+def pre_change_record(route: str) -> dict:
+    """A record in the shape older versions of Milk-Man wrote."""
+    return {
+        "route": route,
+        "method": "GET",
+        "body": {},
+        "observed_by": {"source_code": True, "live_traffic": False, "imported": False},
+        "response_body": None,
+        "response_status": None,
+    }
+
+
+def test_writing_normalizes_routes_stored_by_older_versions(
+    endpoints_file, seed_endpoints
+):
+    seed_endpoints([pre_change_record("products/**var**/")])
+
+    clean_endpoints()
+
+    assert [e["route"] for e in saved(endpoints_file)] == ["/products/**var**"]

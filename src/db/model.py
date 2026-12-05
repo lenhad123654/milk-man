@@ -76,7 +76,7 @@ def new_endpoint(
 ) -> Endpoint:
     """Build an endpoint record that follows the canonical endpoints.json schema."""
     return {
-        "route": variable_route(route),
+        "route": route_key(route),
         "method": method_key(method),
         "body": body if body is not None else {},
         "observed_by": {

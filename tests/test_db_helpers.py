@@ -54,7 +54,7 @@ class TestNewEndpoint:
         }
 
     def test_stores_var_route(self):
-        assert new_endpoint("users/<int:pk>/", "GET")["route"] == "users/**var**/"
+        assert new_endpoint("users/<int:pk>/", "GET")["route"] == "/users/**var**"
 
     def test_body_is_not_shared_between_records(self):
         first, second = new_endpoint("/a", None), new_endpoint("/b", None)
