@@ -1,7 +1,16 @@
 import asyncio
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
 
+import httpx
+import pytest
+from fastapi.testclient import TestClient
 from starlette.requests import Request
 
+from db.database import save_endpoints_to_file
+from discover import traffic
+from discover.openapi import import_openapi
 from discover.traffic import build_body, upstream_headers
 
 
@@ -151,3 +160,94 @@ def test_get_listening_pid_pid_file_fallback(tmp_path, monkeypatch):
 
     traffic._remove_proxy_pid()
     assert traffic._read_proxy_pid() is None
+
+
+# --- Proxy end to end, in-process ---
+
+
+@pytest.fixture
+def proxy(fake_project: Path, monkeypatch: pytest.MonkeyPatch) -> TestClient:
+    """The real proxy app, forwarding to a fake backend that echoes the path it received."""
+
+    def backend(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"echo_path": request.url.path})
+
+    monkeypatch.setattr(
+        traffic,
+        "client",
+        httpx.AsyncClient(
+            transport=httpx.MockTransport(backend), base_url="http://backend"
+        ),
+    )
+    return TestClient(traffic.app)
+
+
+@pytest.fixture
+def stored(
+    read_endpoints: Callable[[], list[dict[str, Any]]],
+) -> Callable[[], dict[tuple[str, str | None], dict[str, Any]]]:
+    """Returns a helper mapping (route, method) to each stored record."""
+
+    def _stored() -> dict[tuple[str, str | None], dict[str, Any]]:
+        return {(r["route"], r["method"]): r for r in read_endpoints()}
+
+    return _stored
+
+
+def test_proxy_records_concrete_path_as_example_route(proxy, stored):
+    save_endpoints_to_file(["/users/{user_id}"], method="GET")
+
+    proxy.get("/users/42?token=secret")
+
+    assert stored()[("/users/**var**", "GET")]["example_route"] == "/users/42"
+
+
+def test_proxy_sets_no_example_route_on_fixed_routes(proxy, stored):
+    save_endpoints_to_file(["/users/{user_id}", "/users/me"], method="GET")
+
+    proxy.get("/users/me")
+
+    assert stored()[("/users/me", "GET")]["example_route"] is None
+
+
+def test_import_then_traffic_keeps_documented_and_observed_views_apart(
+    proxy, stored, write_spec
+):
+    pet_schema = {"type": "object", "properties": {"name": {"type": "string"}}}
+    import_openapi(
+        write_spec(
+            {
+                "/pets/{petId}": {
+                    "delete": {"responses": {"204": {"description": "gone"}}},
+                    "put": {
+                        "requestBody": {
+                            "content": {"application/json": {"schema": pet_schema}}
+                        },
+                        "responses": {"200": {"description": "ok"}},
+                    },
+                }
+            }
+        )
+    )
+
+    proxy.put("/pets/7", json={"name": "Rex"})
+    proxy.delete("/pets/7")
+
+    records = stored()
+    put = records[("/pets/**var**", "PUT")]
+    assert put["body_schema"] == {
+        "type": "object",
+        "properties": {"name": {"type": "string"}},
+    }
+    assert put["body"] == {"name": "Rex"}
+    assert put["response_body"] == {"echo_path": "/pets/7"}
+    assert put["example_route"] == "/pets/7"
+
+    delete = records[("/pets/**var**", "DELETE")]
+    assert delete["documented_status"] == 204
+    assert delete["response_status"] == 200
+    assert delete["observed_by"] == {
+        "source_code": False,
+        "live_traffic": True,
+        "imported": True,
+    }

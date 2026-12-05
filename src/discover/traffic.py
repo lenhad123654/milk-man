@@ -436,9 +436,12 @@ async def proxy_request(request: Request) -> Response:
             response_body.decode("utf-8", errors="replace") if response_body else None
         )
 
-        recorded_route = match_var_endpoints(request.url.path) or request.url.path
+        var_route = match_var_endpoints(request.url.path)
+        # Only a "**var**" route gets an example: the concrete path makes test
+        # templates usable. The query string is left out as it may hold tokens.
+        example = {"example_route": request.url.path} if var_route else {}
         update_endpoint(
-            route=recorded_route,
+            route=var_route or request.url.path,
             **{
                 "method": request.method,
                 "body": recorded_body,
@@ -447,6 +450,7 @@ async def proxy_request(request: Request) -> Response:
                 },
                 "response_body": recorded_response_body,
                 "response_status": response.status_code,
+                **example,
             },
         )
         return response
