@@ -19,8 +19,11 @@ naming them as parameters — pytest handles the wiring automatically.
 """
 
 import json
-import pytest
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
+
+import pytest
 
 
 @pytest.fixture
@@ -81,3 +84,30 @@ def seed_endpoints(endpoints_file: Path):
         endpoints_file.write_text(json.dumps(data, indent=4) + "\n")
 
     return _seed
+
+
+@pytest.fixture
+def read_endpoints(fake_project: Path) -> Callable[[], list[dict[str, Any]]]:
+    """Returns a helper that loads the fake project's endpoints.json records."""
+    from milk_man import work_path
+
+    def _read() -> list[dict[str, Any]]:
+        return json.loads(work_path.endpoints_file().read_text(encoding="utf-8"))
+
+    return _read
+
+
+@pytest.fixture
+def write_spec(tmp_path: Path) -> Callable[[dict[str, Any]], Path]:
+    """Returns a helper that writes an OpenAPI 3.0 JSON spec with the given
+    paths object and returns its location. Calling it again overwrites the
+    same file, which is how tests re-import a changed spec.
+    """
+
+    def _write(paths: dict[str, Any]) -> Path:
+        spec_path = tmp_path / "openapi.json"
+        spec = {"openapi": "3.0.3", "info": {"title": "Test", "version": "1"}, "paths": paths}
+        spec_path.write_text(json.dumps(spec), encoding="utf-8")
+        return spec_path
+
+    return _write
