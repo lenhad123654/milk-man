@@ -5,7 +5,9 @@ from typing import Any
 from db.model import Endpoint, method_key, route_key
 
 _EMPTY_VALUES: tuple[Any, ...] = (None, {}, [], "")
-_BODY_FIELDS = {"body", "response_body"}
+# Payloads and schemas are replaced as a whole, never merged key by key, so
+# two different samples or two versions of a spec are never blended together.
+_WHOLE_VALUE_FIELDS = {"body", "response_body", "body_schema", "response_schema"}
 
 
 def merge_update(existing: dict[str, Any], updates: dict[str, Any]) -> None:
@@ -13,8 +15,8 @@ def merge_update(existing: dict[str, Any], updates: dict[str, Any]) -> None:
 
     Differs from merge_endpoint_data in that the latest observation wins:
     non-body fields are overwritten even with empty values, and observed_by
-    flags are only OR-ed when both sides are booleans. Empty body or
-    response_body values still never overwrite existing data, and nested
+    flags are only OR-ed when both sides are booleans. Empty payload or
+    schema values still never overwrite existing data, and nested
     dicts are merged recursively.
     """
     for key, value in updates.items():
@@ -27,7 +29,7 @@ def merge_update(existing: dict[str, Any], updates: dict[str, Any]) -> None:
                     observed_by[source] = observed_by[source] or observed
                 else:
                     observed_by[source] = observed
-        elif key in _BODY_FIELDS:
+        elif key in _WHOLE_VALUE_FIELDS:
             if value not in _EMPTY_VALUES or key not in existing:
                 existing[key] = value
         elif isinstance(value, dict) and isinstance(existing.get(key), dict):
@@ -50,7 +52,7 @@ def merge_endpoint_data(existing: dict[str, Any], incoming: dict[str, Any]) -> N
             observed_by = existing.setdefault("observed_by", {})
             for source, observed in value.items():
                 observed_by[source] = observed_by.get(source, False) or observed
-        elif key in _BODY_FIELDS:
+        elif key in _WHOLE_VALUE_FIELDS:
             if value not in _EMPTY_VALUES or key not in existing:
                 existing[key] = value
         elif isinstance(value, dict):

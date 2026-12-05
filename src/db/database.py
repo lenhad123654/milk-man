@@ -169,18 +169,32 @@ def save_imported_endpoints(endpoints: Iterable[dict[str, Any]]) -> None:
             if not isinstance(route, str):
                 raise ValueError("Imported endpoints must have a string route.")
 
-            endpoint = new_endpoint(
-                route,
-                imported.get("method"),
-                imported=True,
-                body=imported.get("body", {}),
-                response_body=imported.get("response_body"),
-                response_status=imported.get("response_status"),
-            )
+            endpoint = new_endpoint(route, imported.get("method"), imported=True)
             merge_endpoint_data(endpoint, imported)
-            endpoint["route"] = route_key(route)
             endpoint["observed_by"]["imported"] = True
+            _apply_import_to_existing(existing_data, endpoint)
             existing_data.append(endpoint)
+
+
+def _apply_import_to_existing(endpoints: list[Endpoint], imported: Endpoint) -> None:
+    """Prepare the records an imported operation will merge into.
+
+    A spec is a snapshot, so the documented fields are replaced outright,
+    including with None when the spec no longer documents a detail (merging
+    never lets an empty value overwrite). Records never seen in live traffic
+    also have their observed fields emptied: anything there can only be spec
+    data written before the documented fields existed.
+    """
+    method = method_key(imported.get("method"))
+    for existing in same_route(endpoints, imported["route"]):
+        if method_key(existing.get("method")) != method:
+            continue
+        for field in DOCUMENTED_FIELDS:
+            existing[field] = imported.get(field)
+        if not existing.get("observed_by", {}).get("live_traffic", False):
+            existing["body"] = {}
+            existing["response_body"] = None
+            existing["response_status"] = None
 
 
 def get_dict_from_file(route: str) -> Endpoint | None:

@@ -81,11 +81,12 @@ def _request_schema(
     operation: dict[str, Any],
     path_item: dict[str, Any],
     document: dict[str, Any],
-) -> dict[str, Any]:
+) -> dict[str, Any] | None:
     """Return the request schema for an operation.
 
     Uses the request body schema if present, otherwise falls back to a
-    mapping of parameter names to their schemas.
+    mapping of parameter names to their schemas. Returns None when the
+    spec documents neither.
     """
     request_body = operation.get("requestBody", path_item.get("requestBody"))
     if isinstance(request_body, dict):
@@ -115,7 +116,7 @@ def _request_schema(
         schema = parameter.get("schema")
         if isinstance(name, str) and schema is not None:
             parameter_schemas[name] = _resolve_reference(schema, document)
-    return parameter_schemas
+    return parameter_schemas or None
 
 
 def _response_details(
@@ -177,9 +178,9 @@ def import_openapi(spec_path: str | Path) -> list[dict[str, Any]]:
                     route,
                     method,
                     imported=True,
-                    body=_request_schema(operation, path_item, document),
-                    response_body=response_body,
-                    response_status=response_status,
+                    body_schema=_request_schema(operation, path_item, document),
+                    response_schema=response_body,
+                    documented_status=response_status,
                 )
             )
 
