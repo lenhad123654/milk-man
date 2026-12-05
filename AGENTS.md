@@ -103,12 +103,14 @@ milk-man/
 └── tests/                      # Pytest suite with isolated fixtures
     ├── conftest.py             # Shared fixtures (fake_project, seed_endpoints)
     ├── test_app.py
+    ├── test_commands.py
     ├── test_config.py
     ├── test_database.py
     ├── test_db_helpers.py
     ├── test_inspect.py
     ├── test_openapi.py
     ├── test_scanner.py
+    ├── test_sender.py
     ├── test_traffic.py
     └── test_work_path.py
 ```
@@ -137,23 +139,40 @@ Each record in `endpoints.json` is a JSON object conforming strictly to this str
 
 ```python
 {
-    "route": str,  # Normalized route (e.g. "/customer/categories/")
+    "route": str,  # route_key() form, e.g. "/customer/categories" or "/users/**var**"
     "method": str
     | None,  # Uppercase HTTP method: "GET", "POST", etc., or None if unspecified
-    "body": dict,  # Request schema, query parameters, form keys, or payload structure
     "observed_by": {
         "source_code": bool,  # True if discovered through AST or runtime code scan
         "live_traffic": bool,  # True if captured through reverse proxy
         "imported": bool,  # True if imported from OpenAPI/Swagger or external schema
     },
-    "response_body": dict | str | None,  # Serialized sample or schema of response body
-    "response_status": int
-    | None,  # Expected or observed HTTP status code (e.g. 200, 201)
+    # Observed: the latest live-traffic sample. Never written by import.
+    "body": dict,  # Request payload, query parameters or form keys
+    "response_body": dict | str | None,  # Response payload
+    "response_status": int | None,  # Observed HTTP status code
+    # Documented: what an imported spec says. Never changed by live traffic.
+    "body_schema": dict | None,  # Request schema (or path/query parameter schemas)
+    "response_schema": dict | None,  # Schema of the lowest documented 2xx response
+    "documented_status": int | None,  # That lowest documented 2xx status code
+    # Latest concrete path seen by the proxy; only set on "**var**" routes.
+    "example_route": str | None,  # e.g. "/users/42" (no query string)
 }
 ```
 
+`new_endpoint` writes every field (`body` defaults to `{}`, the rest to `None`),
+and every write to `endpoints.json` adds fields missing from older records and
+rewrites their routes to `route_key()` form. Readers should still use `.get()`,
+because a file that has not been written since an upgrade keeps its old shape.
+
+When records merge, a non-empty payload or schema replaces the old value as a
+whole and is never blended key by key; an empty value never overwrites. An
+import is the exception: it sets the documented fields outright, so a detail
+the spec no longer documents goes back to `None`.
+
 ### 4.3 Route & Method Normalization
-- **Routes:** Handled via `db.model.route_key(route)`. Strips leading and trailing slashes and guarantees a leading slash (unless root `"/"`).
+- **Routes:** Handled via `db.model.route_key(route)`. Strips leading and trailing slashes and guarantees a leading slash (unless root `"/"`). Any segment holding a path variable (`<int:pk>`, `{id}`, `(?P<year>...)`) becomes `**var**`, and `re_path` anchors (`^`, `$`) are dropped. `new_endpoint` stores routes in this form.
+- **Variable matching:** The proxy uses `db.database.match_var_endpoints(path)` to record `/users/42` against a stored `/users/**var**`. A fixed route (`/users/me`) wins over a variable one.
 - **Methods:** Handled via `db.model.method_key(method)`. Returns uppercase (e.g. `"GET"`) or `None`.
 - **Identity:** An endpoint is uniquely identified by `(route_key(route), method_key(method))`.
 - **Methodless Merging:** When an endpoint is discovered via code scanning without a method (`method=None`), and later observed via live traffic with `method="GET"`, the deduplication logic in `db/merge.py` merges the records into the method-specific endpoint.

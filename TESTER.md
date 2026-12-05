@@ -134,9 +134,16 @@ test make
 ```
 
 This creates or overwrites `milk-man/tester.json`. Each generated test
-contains the endpoint route, HTTP method, request body, and the stored response
-status as its `expected` value. Replace the generated route with the full URL
-of the target API before running the test.
+contains the endpoint route, HTTP method, the latest request body seen in live
+traffic, and an `expected` status code: the latest status seen in live traffic,
+or else the status documented by an imported spec, or else 200. Replace the
+generated route with the full URL of the target API before running the test.
+
+Routes with path variables are stored as `**var**` (for example
+`/users/**var**`). If the traffic proxy has seen a request for such a route,
+the template uses the latest real path instead (for example `/users/42`);
+otherwise replace each `**var**` with a real value. Test names are always
+based on the stored route, so they stay the same between runs.
 
 Review the generated file before running the tests. Replace placeholder
 values, add required headers, and rename generated test names if necessary.

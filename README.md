@@ -122,8 +122,9 @@ Merge your OpenAPI documentation into the endpoint database:
 
 ```text
 milk-man › import openapi.yaml
-  /api/users/
-  /api/products/
+  GET /api/users
+  POST /api/users
+  GET /api/products/**var**
 ```
 
 #### Step 3: Capture Live Traffic
@@ -234,8 +235,8 @@ Features write to and read from an endpoint database stored in the target projec
     "route": "/api/v1/users",
     "method": "POST",
     "body": {
-      "username": "string",
-      "email": "string"
+      "username": "ada",
+      "email": "ada@example.com"
     },
     "observed_by": {
       "source_code": true,
@@ -246,10 +247,24 @@ Features write to and read from an endpoint database stored in the target projec
       "id": 42,
       "username": "ada"
     },
-    "response_status": 201
+    "response_status": 201,
+    "body_schema": {
+      "type": "object",
+      "properties": {"username": {"type": "string"}, "email": {"type": "string"}}
+    },
+    "response_schema": {
+      "type": "object",
+      "properties": {"id": {"type": "integer"}, "username": {"type": "string"}}
+    },
+    "documented_status": 201,
+    "example_route": null
   }
 ]
 ```
+
+- `body`, `response_body` and `response_status` hold the latest **observed** live-traffic sample.
+- `body_schema`, `response_schema` and `documented_status` hold what an imported spec **documents**; traffic never changes them, and a re-import replaces them (clearing any detail the spec no longer documents).
+- Path variables are stored as `**var**` (`/users/<int:pk>/` and `/users/{id}` both become `/users/**var**`). For those routes, `example_route` keeps the latest concrete path the proxy saw (e.g. `/users/42`), which `test make` uses as the template URL.
 
 ### Route & Method Normalization
 - **Unique Identification:** An endpoint is uniquely keyed by `(normalized_route, method)`.
