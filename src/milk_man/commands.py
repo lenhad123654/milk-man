@@ -42,7 +42,7 @@ def main(command: str, args: list[str]) -> str | list[str] | None:
             imported = import_openapi(args[0])
         except (OSError, ValueError) as error:
             return f"Error: {error}"
-        return [endpoint["route"] for endpoint in imported]
+        return [f"{endpoint['method']} {endpoint['route']}" for endpoint in imported]
 
     elif command == "traffic":
         if not args:
