@@ -25,3 +25,9 @@ def test_inspect_after_scan_django_lists_methodless_routes(fake_project):
 
     assert commands.main("scan", ["django"]) == ["api/users/", "health/"]
     assert commands.main("inspect", []) == ["'/api/users' [ANY]", "'/health' [ANY]"]
+
+
+def test_scan_unknown_framework_returns_error(fake_project):
+    result = commands.main("scan", ["rails"])
+
+    assert result == "Error: Unknown framework: rails. Use django, flask or fastapi."

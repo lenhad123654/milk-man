@@ -21,10 +21,15 @@ def main(command: str, args: list[str]) -> str | list[str] | None:
         framework = args[0].lower() if args else "django"
         if framework == "django":
             url_patterns = django_scan()
-        if framework == "flask":
+        elif framework == "flask":
             url_patterns = flask_scan(args[1:] if len(args) > 1 else "")
-        if framework == "fastapi":
+        elif framework == "fastapi":
             url_patterns = fastapi_scan(args[1:] if len(args) > 1 else "")
+        else:
+            return (
+                f"Error: Unknown framework: {args[0]}. "
+                "Use django, flask or fastapi."
+            )
 
         if isinstance(url_patterns, list) and isinstance(url_patterns[0], dict):
             save_fastapi_endpoints_to_file(url_patterns)
