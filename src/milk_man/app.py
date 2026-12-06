@@ -55,7 +55,14 @@ def main() -> None:
             console.print("[dim]Goodbye.[/]")
             return
 
-        result = execute_request(request)
+        try:
+            result = execute_request(request)
+        except KeyboardInterrupt:
+            console.print("Cancelled.", style="dim")
+            continue
+        except Exception as error:
+            console.print(f"Error: {error}", style="red", markup=False)
+            continue
 
         try:
             if isinstance(result, list):
@@ -70,5 +77,5 @@ def main() -> None:
             elif result is not None:
                 console.print(result, markup=False)
         except Exception as e:
-            console.print(f"[red]Error displaying result: {e}[/]")
-            
+            console.print(f"Error displaying result: {e}", style="red", markup=False)
+
