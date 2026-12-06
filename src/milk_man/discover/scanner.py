@@ -50,11 +50,12 @@ def _django_resolver_routes() -> list[str] | str:
     """Ask the project's Django resolver for its URL patterns.
 
     This imports the project's settings and URL modules, so it runs project
-    code.
+    code. Isolated mode (-I) keeps planted modules such as ast.py or json.py
+    in the project directory from shadowing the standard library.
     """
     try:
         result = subprocess.run(
-            [str(work_path.get_exec_path()), "-c", DJANGO_RESOLVER_SEARCH],
+            [str(work_path.get_exec_path()), "-I", "-c", DJANGO_RESOLVER_SEARCH],
             cwd=work_path.path,
             capture_output=True,
             text=True,

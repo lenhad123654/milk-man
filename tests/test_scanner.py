@@ -69,6 +69,25 @@ def test_ast_scans_never_start_a_process_or_import_project_modules(tmp_path, mon
     assert not marker.exists()
 
 
+def test_django_resolver_runs_isolated(tmp_path, monkeypatch):
+    import subprocess
+
+    monkeypatch.setattr(work_path, "path", str(tmp_path))
+    (tmp_path / "urls.py").write_text("urlpatterns = [path('a/', v)]\n", encoding="utf-8")
+    seen = []
+
+    def fake_run(args, **kwargs):
+        seen.append((args, kwargs["cwd"]))
+        return subprocess.CompletedProcess(args, 0, stdout='["from-resolver/"]', stderr="")
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+
+    assert scanner.django_scan() == ["from-resolver/"]
+    args, cwd = seen[0]
+    assert args[1:3] == ["-I", "-c"]
+    assert cwd == str(tmp_path)
+
+
 def test_django_resolver_failure_falls_back_to_ast(tmp_path, monkeypatch):
     import subprocess
 

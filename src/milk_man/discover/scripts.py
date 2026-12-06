@@ -97,8 +97,14 @@ def fastapi_ast_routes(source: str) -> list[dict[str, str]]:
     return list({(r["route"], r["method"]): r for r in url_routes}.values())
 
 
+# Run with "python -I", which leaves the project directory off sys.path. The
+# project root is appended rather than prepended, so the standard library
+# and installed packages always win over same-named files in the project.
 DJANGO_RESOLVER_SEARCH = (
     ""
+    "import os\n"
+    "import sys\n"
+    "sys.path.append(os.getcwd())\n"
     "from django.urls import get_resolver\n"
     "import json\n"
     "url_patterns = [str(pattern) for pattern in get_resolver().url_patterns]\n"
