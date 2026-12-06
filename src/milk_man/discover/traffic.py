@@ -419,8 +419,11 @@ async def proxy_request(request: Request) -> Response:
     if client is None:
         return Response(content="Client not initialized", status_code=500)
 
-    # Forward the request to the target service
-    target_url = str(request.url).replace(str(request.base_url), "")
+    # Forward the path and query exactly as received.
+    raw_path = request.scope.get("raw_path")
+    target_url = raw_path.decode("latin-1") if raw_path else request.url.path
+    if request.url.query:
+        target_url = f"{target_url}?{request.url.query}"
     headers = upstream_headers(request)
     body = await request.body()
     recorded_body = await build_body(request)

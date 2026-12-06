@@ -323,3 +323,16 @@ def test_proxy_upstream_failure_returns_gateway_error(fake_project, monkeypatch,
     response = _proxy_to(monkeypatch, backend).get("/anything")
 
     assert response.status_code == status
+
+
+def test_proxy_forwards_query_without_rewriting_it(fake_project, monkeypatch):
+    seen = []
+
+    def backend(request: httpx.Request) -> httpx.Response:
+        seen.append(str(request.url))
+        return httpx.Response(200)
+
+    client = _proxy_to(monkeypatch, backend)
+    client.get("/search?next=http://testserver/x&q=1")
+
+    assert seen == ["http://backend/search?next=http://testserver/x&q=1"]
