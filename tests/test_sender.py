@@ -95,6 +95,14 @@ def test_make_templates_expects_documented_status_until_traffic_is_seen(
     assert content["pets-**var**-put"]["expected"] == 200
 
 
+def test_make_templates_creates_a_gitignore(fake_project, seed_endpoints):
+    seed_endpoints([{"route": "/health", "method": "GET"}])
+
+    sending.make_templates()
+
+    assert (work_path.data_dir() / ".gitignore").read_text(encoding="utf-8").strip().endswith("*")
+
+
 @pytest.mark.parametrize("content", ["{not json", "[1, 2]"])
 def test_unreadable_tester_file_returns_error_instead_of_crashing(fake_project, content):
     work_path.tester_file().write_text(content, encoding="utf-8")

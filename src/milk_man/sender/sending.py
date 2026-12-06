@@ -4,6 +4,7 @@ from typing import Any
 import httpx
 from milk_man import work_path
 from milk_man.config import get_client_port
+from milk_man.work_path import ensure_data_dir
 
 
 TestData = Mapping[str, Any]
@@ -152,29 +153,28 @@ def make_templates() -> str:
         return f"Error reading endpoints file: {e}"
 
     base_url = f"http://127.0.0.1:{get_client_port()}"
-    templates_file.parent.mkdir(parents=True, exist_ok=True)
-    with open(templates_file, "w", encoding="utf-8") as tf:
-        write_data = {}
-        for endpoint in endpoints:
-            route = endpoint.get("route") or "/"
-            clean_route = route.strip("/").replace("/", "-") or "root"
-            method = endpoint.get("method") or "GET"
-            test_name = f"{clean_route}-{method.lower()}"
-            path = endpoint.get("example_route") or route
-            test_data = {
-                # tester.json needs a complete URL; the stored routes are paths.
-                "url": f"{base_url}/{path.lstrip('/')}",
-                "method": method,
-                "body": endpoint.get("body", None),
-                # A bare int checks only the status code. A {"status_code": N}
-                # object would also compare the body, so it could never pass.
-                # Observed status first, then the documented one, then 200.
-                "expected": endpoint.get("response_status")
-                or endpoint.get("documented_status")
-                or 200,
-            }
-            write_data[test_name] = test_data
+    write_data = {}
+    for endpoint in endpoints:
+        route = endpoint.get("route") or "/"
+        clean_route = route.strip("/").replace("/", "-") or "root"
+        method = endpoint.get("method") or "GET"
+        test_name = f"{clean_route}-{method.lower()}"
+        path = endpoint.get("example_route") or route
+        test_data = {
+            # tester.json needs a complete URL; the stored routes are paths.
+            "url": f"{base_url}/{path.lstrip('/')}",
+            "method": method,
+            "body": endpoint.get("body", None),
+            # A bare int checks only the status code. A {"status_code": N}
+            # object would also compare the body, so it could never pass.
+            # Observed status first, then the documented one, then 200.
+            "expected": endpoint.get("response_status")
+            or endpoint.get("documented_status")
+            or 200,
+        }
+        write_data[test_name] = test_data
 
-        tf.write(json.dumps(write_data, indent=4))
+    ensure_data_dir()
+    templates_file.write_text(json.dumps(write_data, indent=4), encoding="utf-8")
 
     return f"Test templates created in {templates_file}. Please edit them as needed."

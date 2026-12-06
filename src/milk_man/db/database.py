@@ -84,7 +84,7 @@ def _write_endpoints(endpoints_file: Path, endpoints: list[Endpoint]) -> None:
     normalizing body/response_body to dicts, and bringing records written by
     older versions up to date (route_key() routes, every field present).
     """
-    endpoints_file.parent.mkdir(parents=True, exist_ok=True)
+    work_path.ensure_data_dir()
     for endpoint in endpoints:
         if isinstance(endpoint.get("route"), str):
             endpoint["route"] = route_key(endpoint["route"])

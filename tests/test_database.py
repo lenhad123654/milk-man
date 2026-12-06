@@ -550,3 +550,19 @@ def _save_routes_in_child(project: str, worker: int) -> None:
     work_path.path = project
     for j in range(10):
         save_endpoints_to_file([f"/worker{worker}/route{j}"], method="GET")
+
+
+def test_data_dir_gets_a_gitignore(endpoints_file):
+    save_endpoints_to_file(["/a"], method="GET")
+
+    gitignore = endpoints_file.parent / ".gitignore"
+    assert gitignore.read_text(encoding="utf-8").splitlines()[-1] == "*"
+
+
+def test_existing_gitignore_is_left_alone(endpoints_file):
+    gitignore = endpoints_file.parent / ".gitignore"
+    gitignore.write_text("tester.json\n", encoding="utf-8")
+
+    save_endpoints_to_file(["/a"], method="GET")
+
+    assert gitignore.read_text(encoding="utf-8") == "tester.json\n"

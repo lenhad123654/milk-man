@@ -13,6 +13,23 @@ def data_dir() -> Path:
     return Path(path) / DATA_DIR_NAME
 
 
+GITIGNORE_TEXT = (
+    "# Created by milk-man. Captured traffic can hold tokens and personal data,\n"
+    "# so nothing in this folder is committed. Delete this file to opt out.\n"
+    "*\n"
+)
+
+
+def ensure_data_dir() -> Path:
+    """Create the data directory, with a .gitignore that keeps it out of git, and return it."""
+    directory = data_dir()
+    directory.mkdir(parents=True, exist_ok=True)
+    gitignore = directory / ".gitignore"
+    if not gitignore.exists():
+        gitignore.write_text(GITIGNORE_TEXT, encoding="utf-8")
+    return directory
+
+
 def endpoints_file() -> Path:
     """Return the path of the active project's endpoints.json."""
     return data_dir() / "endpoints.json"

@@ -86,7 +86,7 @@ milk-man/
 │       ├── app.py              # Interactive Rich REPL & input tokenizer
 │       ├── commands.py         # Command dispatcher & help texts
 │       ├── config.py           # Config state (client target port)
-│       ├── work_path.py        # Active target project directory & cross-platform venv resolver
+│       ├── work_path.py        # Active project directory, data dir & cross-platform venv resolver
 │       ├── discover/           # API discovery & capture layer
 │       │   ├── openapi.py      # OpenAPI 3.0 & 3.1 JSON/YAML specification parser
 │       │   ├── scanner.py      # Framework URL scanners (Django resolver/AST, Flask, FastAPI)
@@ -176,7 +176,10 @@ the spec no longer documents goes back to `None`.
 - **Identity:** An endpoint is uniquely identified by `(route_key(route), method_key(method))`.
 - **Methodless Merging:** When an endpoint is discovered via code scanning without a method (`method=None`), and later observed via live traffic with `method="GET"`, the deduplication logic in `db/merge.py` merges the records into the method-specific endpoint.
 
-### 4.4 Data Access Rules
+### 4.4 Storage Safety
+- Call `work_path.ensure_data_dir()` before creating files in the data dir; it adds a `.gitignore` that keeps captured data out of git.
+
+### 4.5 Data Access Rules
 Do **not** implement custom ad-hoc JSON file writing routines in new modules. Instead:
 - Use `milk_man.db.model.new_endpoint(route, method, ...)` to build a record; never write the dict literal by hand.
 - Use `milk_man.db.database.save_source_endpoints(pairs)` (or the `save_endpoints_to_file(routes, method=None)` wrapper) for routes found in source code.

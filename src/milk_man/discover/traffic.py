@@ -47,8 +47,8 @@ def proxy_is_listening(port: int) -> bool:
 def _save_proxy_pid(pid: int) -> None:
     """Write the proxy's process ID to the PID file, ignoring write errors."""
     try:
+        work_path.ensure_data_dir()
         pid_file = work_path.proxy_pid_file()
-        pid_file.parent.mkdir(parents=True, exist_ok=True)
         pid_file.write_text(str(pid), encoding="utf-8")
     except OSError:
         pass
