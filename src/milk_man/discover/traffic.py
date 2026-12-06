@@ -1,3 +1,4 @@
+import logging
 import os
 import pathlib
 import re
@@ -15,6 +16,7 @@ from milk_man import work_path
 from milk_man.config import get_client_port
 from starlette.datastructures import UploadFile
 
+logger = logging.getLogger(__name__)
 client: httpx.AsyncClient | None = None
 proxy_process: subprocess.Popen[bytes] | None = None
 DEFAULT_PROXY_PORT = 12345
@@ -427,30 +429,42 @@ async def proxy_request(request: Request) -> Response:
         method=request.method, url=target_url, headers=headers, content=body
     ) as upstream_response:
         response_body = await upstream_response.aread()
-        response = Response(
-            content=response_body,
-            status_code=upstream_response.status_code,
-            headers=dict(upstream_response.headers),
-        )
-        recorded_response_body = (
-            response_body.decode("utf-8", errors="replace") if response_body else None
-        )
 
-        var_route = match_var_endpoints(request.url.path)
-        # Only a "**var**" route gets an example: the concrete path makes test
-        # templates usable. The query string is left out as it may hold tokens.
-        example = {"example_route": request.url.path} if var_route else {}
-        update_endpoint(
-            route=var_route or request.url.path,
-            **{
-                "method": request.method,
-                "body": recorded_body,
-                "observed_by": {
-                    "live_traffic": True,
-                },
-                "response_body": recorded_response_body,
-                "response_status": response.status_code,
-                **example,
+    response = Response(
+        content=response_body,
+        status_code=upstream_response.status_code,
+        headers=dict(upstream_response.headers),
+    )
+
+    try:
+        _record_exchange(request, recorded_body, response_body, response.status_code)
+    except Exception:
+        # Recording is a side effect: a broken endpoints.json must never
+        # break the response the client is waiting for.
+        logger.warning("Could not record %s %s", request.method, request.url.path, exc_info=True)
+    return response
+
+
+def _record_exchange(
+    request: Request, recorded_body: dict[str, Any], response_body: bytes, status: int
+) -> None:
+    """Store one proxied request and its response in endpoints.json."""
+    var_route = match_var_endpoints(request.url.path)
+    # Only a "**var**" route gets an example: the concrete path makes test
+    # templates usable. The query string is left out as it may hold tokens.
+    example = {"example_route": request.url.path} if var_route else {}
+    update_endpoint(
+        route=var_route or request.url.path,
+        **{
+            "method": request.method,
+            "body": recorded_body,
+            "observed_by": {
+                "live_traffic": True,
             },
-        )
-        return response
+            "response_body": (
+                response_body.decode("utf-8", errors="replace") if response_body else None
+            ),
+            "response_status": status,
+            **example,
+        },
+    )

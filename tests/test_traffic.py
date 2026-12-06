@@ -251,3 +251,31 @@ def test_import_then_traffic_keeps_documented_and_observed_views_apart(
         "live_traffic": True,
         "imported": True,
     }
+
+
+# --- Proxy response handling and recording safety ---
+
+
+def _proxy_to(
+    monkeypatch: pytest.MonkeyPatch, backend: Callable[[httpx.Request], httpx.Response]
+) -> TestClient:
+    monkeypatch.setattr(
+        traffic,
+        "client",
+        httpx.AsyncClient(transport=httpx.MockTransport(backend), base_url="http://backend"),
+    )
+    return TestClient(traffic.app)
+
+
+def test_corrupt_endpoints_file_does_not_break_proxied_response(
+    fake_project, endpoints_file, monkeypatch
+):
+    endpoints_file.write_text("{not json", encoding="utf-8")
+
+    def backend(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"ok": True})
+
+    response = _proxy_to(monkeypatch, backend).get("/health")
+
+    assert response.status_code == 200
+    assert response.json() == {"ok": True}
