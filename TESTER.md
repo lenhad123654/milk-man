@@ -134,10 +134,11 @@ test make
 ```
 
 This creates or overwrites `milk-man/tester.json`. Each generated test
-contains the endpoint route, HTTP method, the latest request body seen in live
-traffic, and an `expected` status code: the latest status seen in live traffic,
-or else the status documented by an imported spec, or else 200. Replace the
-generated route with the full URL of the target API before running the test.
+contains a full URL (`http://127.0.0.1:<port>` plus the endpoint route, where
+`<port>` is the one set with `set port`), the HTTP method, the latest request
+body seen in live traffic, and an `expected` status code: the latest status
+seen in live traffic, or else the status documented by an imported spec, or
+else 200. Change the host in the URL if the target API runs elsewhere.
 
 Routes with path variables are stored as `**var**` (for example
 `/users/**var**`). If the traffic proxy has seen a request for such a route,

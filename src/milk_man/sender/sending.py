@@ -3,6 +3,7 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 import httpx
 from milk_man import work_path
+from milk_man.config import get_client_port
 
 
 TestData = Mapping[str, Any]
@@ -150,15 +151,19 @@ def make_templates() -> str:
     except (OSError, json.JSONDecodeError) as e:
         return f"Error reading endpoints file: {e}"
 
+    base_url = f"http://127.0.0.1:{get_client_port()}"
     templates_file.parent.mkdir(parents=True, exist_ok=True)
     with open(templates_file, "w", encoding="utf-8") as tf:
         write_data = {}
         for endpoint in endpoints:
-            clean_route = endpoint.get("route", "").strip("/").replace("/", "-") or "root"
-            method = endpoint.get("method", "GET") or "GET"
+            route = endpoint.get("route") or "/"
+            clean_route = route.strip("/").replace("/", "-") or "root"
+            method = endpoint.get("method") or "GET"
             test_name = f"{clean_route}-{method.lower()}"
+            path = endpoint.get("example_route") or route
             test_data = {
-                "url": endpoint.get("example_route") or endpoint.get("route", "/"),
+                # tester.json needs a complete URL; the stored routes are paths.
+                "url": f"{base_url}/{path.lstrip('/')}",
                 "method": method,
                 "body": endpoint.get("body", None),
                 "expected": {

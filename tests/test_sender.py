@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 from milk_man.sender import sending
-from milk_man import work_path
+from milk_man import config, work_path
 
 
 def test_make_templates_creates_clean_tester_file(fake_project, seed_endpoints):
@@ -65,7 +65,8 @@ def test_validate_expected_response():
     assert "FAILED" in sending.validate_expected_response("test-4", expected, mismatch)
 
 
-def test_make_templates_uses_example_route_as_url(fake_project, seed_endpoints):
+def test_make_templates_uses_example_route_as_url(fake_project, seed_endpoints, monkeypatch):
+    monkeypatch.setattr(config, "_client_port", 8000)
     seed_endpoints([
         {"route": "/users/**var**", "method": "GET", "example_route": "/users/42"},
         {"route": "/orders/**var**", "method": "GET", "example_route": None},
@@ -74,8 +75,8 @@ def test_make_templates_uses_example_route_as_url(fake_project, seed_endpoints):
     sending.make_templates()
 
     content = json.loads(work_path.tester_file().read_text(encoding="utf-8"))
-    assert content["users-**var**-get"]["url"] == "/users/42"
-    assert content["orders-**var**-get"]["url"] == "/orders/**var**"
+    assert content["users-**var**-get"]["url"] == "http://127.0.0.1:8000/users/42"
+    assert content["orders-**var**-get"]["url"] == "http://127.0.0.1:8000/orders/**var**"
 
 
 def test_make_templates_expects_documented_status_until_traffic_is_seen(
@@ -99,3 +100,16 @@ def test_unreadable_tester_file_returns_error_instead_of_crashing(fake_project, 
 
     assert sending.send_all_tests().startswith("Error reading tests file")
     assert sending.send_test("anything").startswith("Error reading tests file")
+
+
+def test_make_templates_writes_full_urls_on_the_client_port(
+    fake_project, seed_endpoints, monkeypatch
+):
+    monkeypatch.setattr(config, "_client_port", 9001)
+    seed_endpoints([{"route": "/", "method": None}, {"route": "/api/users", "method": "GET"}])
+
+    sending.make_templates()
+
+    content = json.loads(work_path.tester_file().read_text(encoding="utf-8"))
+    assert content["root-get"]["url"] == "http://127.0.0.1:9001/"
+    assert content["api-users-get"]["url"] == "http://127.0.0.1:9001/api/users"
