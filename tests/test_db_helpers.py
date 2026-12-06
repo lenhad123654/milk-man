@@ -5,14 +5,14 @@ from pathlib import Path
 
 import pytest
 
-from db.database import (
+from milk_man.db.database import (
     clean_endpoints,
     save_fastapi_endpoints_to_file,
     save_source_endpoints,
     update_endpoint,
 )
-from db.merge import find_endpoint, same_route
-from db.model import new_endpoint
+from milk_man.db.merge import find_endpoint, same_route
+from milk_man.db.model import new_endpoint
 from milk_man import work_path
 
 

@@ -8,10 +8,10 @@ import pytest
 from fastapi.testclient import TestClient
 from starlette.requests import Request
 
-from db.database import save_endpoints_to_file
-from discover import traffic
-from discover.openapi import import_openapi
-from discover.traffic import build_body, upstream_headers
+from milk_man.db.database import save_endpoints_to_file
+from milk_man.discover import traffic
+from milk_man.discover.openapi import import_openapi
+from milk_man.discover.traffic import build_body, upstream_headers
 
 
 def make_request(
@@ -81,7 +81,7 @@ def test_upstream_headers_remove_proxy_and_hop_by_hop_headers():
 
 def test_get_listening_pid_linux_ss(monkeypatch):
     import subprocess
-    from discover import traffic
+    from milk_man.discover import traffic
 
     # Simulate ss output
     def fake_run(cmd, **kwargs):
@@ -102,7 +102,7 @@ def test_get_listening_pid_linux_ss(monkeypatch):
 
 def test_get_listening_pid_macos_lsof(monkeypatch):
     import subprocess
-    from discover import traffic
+    from milk_man.discover import traffic
 
     # ss not found, lsof returns process
     def fake_run(cmd, **kwargs):
@@ -125,7 +125,7 @@ def test_get_listening_pid_macos_lsof(monkeypatch):
 
 def test_get_listening_pid_windows_netstat(monkeypatch):
     import subprocess
-    from discover import traffic
+    from milk_man.discover import traffic
 
     # ss and lsof not found, netstat returns Windows connection
     def fake_run(cmd, **kwargs):
@@ -148,7 +148,7 @@ def test_get_listening_pid_windows_netstat(monkeypatch):
 
 def test_get_listening_pid_pid_file_fallback(tmp_path, monkeypatch):
     from milk_man import work_path
-    from discover import traffic
+    from milk_man.discover import traffic
 
     monkeypatch.setattr(work_path, "path", str(tmp_path))
     monkeypatch.setattr(traffic, "proxy_is_listening", lambda port: True)

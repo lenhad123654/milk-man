@@ -2,7 +2,7 @@ import json
 import pathlib
 import subprocess
 from milk_man import work_path
-from discover.scripts import (
+from milk_man.discover.scripts import (
     DJANGO_AST_SEARCH,
     DJANGO_RESOLVER_SEARCH,
     FLASK_AST_SEARCH,

@@ -1,5 +1,5 @@
 """
-Tests for db.inspect — endpoint inspection and display.
+Tests for milk_man.db.inspect — endpoint inspection and display.
 
 === TESTING "READ" FUNCTIONS ===
 inspect.py only reads data. The testing pattern is simple:
@@ -12,7 +12,7 @@ inspect functions produce user-facing strings.
 """
 
 import pytest
-from db.inspect import get_all, get_details
+from milk_man.db.inspect import get_all, get_details
 
 
 class TestGetAll:

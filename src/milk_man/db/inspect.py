@@ -1,6 +1,6 @@
 import json
 from milk_man import work_path
-from db.model import route_key
+from milk_man.db.model import route_key
 
 # /inspect command logic
 

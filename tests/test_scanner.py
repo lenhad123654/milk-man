@@ -1,6 +1,6 @@
 import sys
 from pathlib import Path
-from discover import scanner
+from milk_man.discover import scanner
 from milk_man import work_path
 
 

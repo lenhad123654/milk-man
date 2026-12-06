@@ -10,7 +10,7 @@ from contextlib import asynccontextmanager
 from typing import Any
 from fastapi import FastAPI, Path, Request, Response
 import httpx
-from db.database import match_var_endpoints, update_endpoint
+from milk_man.db.database import match_var_endpoints, update_endpoint
 from milk_man import work_path
 from milk_man.config import get_client_port
 from starlette.datastructures import UploadFile
@@ -203,7 +203,7 @@ def _proxy_process_id(port: int) -> int | None:
         return process_id
 
     command = _get_process_cmdline(process_id)
-    expected = "discover.traffic:app"
+    expected = "milk_man.discover.traffic:app"
     if expected in command and f"--port {port}" in command:
         return process_id
     if "uvicorn" in command and expected in command:
@@ -347,7 +347,7 @@ def app_choices(choice: str, client_port: int) -> FastAPI:
     """
     global proxy_process
     project_path = work_path.path
-    source_path = pathlib.Path(__file__).resolve().parents[1]
+    source_path = pathlib.Path(__file__).resolve().parents[2]
 
     if choice == "open":
         if proxy_process is not None and proxy_process.poll() is None:
@@ -368,7 +368,7 @@ def app_choices(choice: str, client_port: int) -> FastAPI:
                 sys.executable,
                 "-m",
                 "uvicorn",
-                "discover.traffic:app",
+                "milk_man.discover.traffic:app",
                 "--app-dir",
                 str(source_path),
                 "--host",

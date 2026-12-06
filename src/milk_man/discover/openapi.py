@@ -4,8 +4,8 @@ from typing import Any
 
 import yaml
 
-from db.database import save_imported_endpoints
-from db.model import new_endpoint
+from milk_man.db.database import save_imported_endpoints
+from milk_man.db.model import new_endpoint
 
 _HTTP_METHODS = {"GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS", "HEAD"}
 

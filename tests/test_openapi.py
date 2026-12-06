@@ -3,7 +3,7 @@ from typing import Any
 
 import pytest
 
-from discover.openapi import import_openapi
+from milk_man.discover.openapi import import_openapi
 
 
 def test_import_openapi_json_resolves_schemas_and_persists(

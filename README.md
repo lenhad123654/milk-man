@@ -318,9 +318,9 @@ flowchart TD
     User["Developer CLI / REPL (`src/milk_man/app.py`)"] --> Dispatch["Command Dispatcher (`src/milk_man/commands.py`)"]
     
     subgraph Discovery ["Discovery Engines"]
-        Scan["Code Scanner (`src/discover/scanner.py`)<br/>Django • Flask • FastAPI"]
-        Proxy["Live Traffic Proxy (`src/discover/traffic.py`)<br/>FastAPI • HTTPX • Starlette"]
-        Importer["Spec Importer (`src/discover/openapi.py`)<br/>OpenAPI 3.0 / 3.1 • JSON • YAML"]
+        Scan["Code Scanner (`src/milk_man/discover/scanner.py`)<br/>Django • Flask • FastAPI"]
+        Proxy["Live Traffic Proxy (`src/milk_man/discover/traffic.py`)<br/>FastAPI • HTTPX • Starlette"]
+        Importer["Spec Importer (`src/milk_man/discover/openapi.py`)<br/>OpenAPI 3.0 / 3.1 • JSON • YAML"]
     end
     
     subgraph State ["Global State & Config"]
@@ -329,10 +329,10 @@ flowchart TD
     end
 
     subgraph Storage ["Canonical Persistence & Verification"]
-        DB["Data Layer & Merger (`src/db/database.py`)"]
+        DB["Data Layer & Merger (`src/milk_man/db/database.py`)"]
         File[("`{work_path}/milk-man/endpoints.json`")]
-        Inspect["Inspector (`src/db/inspect.py`)"]
-        Sender["Automated Test Runner (`src/sender/sending.py`)"]
+        Inspect["Inspector (`src/milk_man/db/inspect.py`)"]
+        Sender["Automated Test Runner (`src/milk_man/sender/sending.py`)"]
     end
 
     Dispatch --> Scan

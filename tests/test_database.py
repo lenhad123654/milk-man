@@ -1,4 +1,4 @@
-"""Tests for db.database, db.merge and db.model: normalization, merging, dedup and persistence.
+"""Tests for milk_man.db.database, .merge and .model: normalization, merging, dedup and persistence.
 
 Most tests are table-driven: one test function plus a list of cases, so adding
 coverage means adding a row, not a function.
@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from db.database import (
+from milk_man.db.database import (
     clean_endpoints,
     get_dict_from_file,
     match_var_endpoints,
@@ -17,8 +17,8 @@ from db.database import (
     save_imported_endpoints,
     update_endpoint,
 )
-from db.merge import deduplicate_endpoints, merge_endpoint_data, merge_update
-from db.model import method_key, new_endpoint, route_key, variable_route
+from milk_man.db.merge import deduplicate_endpoints, merge_endpoint_data, merge_update
+from milk_man.db.model import method_key, new_endpoint, route_key, variable_route
 
 
 def saved(endpoints_file: Path) -> list[dict]:

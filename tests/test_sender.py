@@ -1,6 +1,6 @@
 import json
 from pathlib import Path
-from sender import sending
+from milk_man.sender import sending
 from milk_man import work_path
 
 

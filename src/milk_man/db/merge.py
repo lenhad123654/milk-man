@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from db.model import Endpoint, method_key, route_key
+from milk_man.db.model import Endpoint, method_key, route_key
 
 _EMPTY_VALUES: tuple[Any, ...] = (None, {}, [], "")
 # Payloads and schemas are replaced as a whole, never merged key by key, so

@@ -1,7 +1,7 @@
 """Read/write access to {work_path}/milk-man/endpoints.json.
 
 Every feature that stores endpoints goes through the public functions here.
-Normalization lives in db.model and merge rules in db.merge.
+Normalization lives in milk_man.db.model and merge rules in milk_man.db.merge.
 """
 
 import json
@@ -10,14 +10,14 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
-from db.merge import (
+from milk_man.db.merge import (
     deduplicate_endpoints,
     find_endpoint,
     merge_endpoint_data,
     merge_update,
     same_route,
 )
-from db.model import (
+from milk_man.db.model import (
     DOCUMENTED_FIELDS,
     Endpoint,
     body_as_dict,

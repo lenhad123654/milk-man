@@ -14,8 +14,8 @@ flowchart TD
     User["Developer CLI / REPL (`src/milk_man/app.py`)"] --> Dispatch["Command Dispatcher (`src/milk_man/commands.py`)"]
     
     subgraph Discovery ["Discovery Engines"]
-        Scan["Static & Resolver Scanner (`src/discover/scanner.py`)"]
-        Proxy["Live Traffic Proxy (`src/discover/traffic.py`)"]
+        Scan["Static & Resolver Scanner (`src/milk_man/discover/scanner.py`)"]
+        Proxy["Live Traffic Proxy (`src/milk_man/discover/traffic.py`)"]
         Importer["Spec Importers (OpenAPI / JSON / YAML)"]
     end
     
@@ -25,9 +25,9 @@ flowchart TD
     end
 
     subgraph Storage ["Canonical Persistence"]
-        DB["Data Layer & Merger (`src/db/database.py`)"]
+        DB["Data Layer & Merger (`src/milk_man/db/database.py`)"]
         File[("`{work_path}/milk-man/endpoints.json`")]
-        Inspect["Inspector (`src/db/inspect.py`)"]
+        Inspect["Inspector (`src/milk_man/db/inspect.py`)"]
     end
 
     Dispatch --> Scan
@@ -81,25 +81,24 @@ milk-man/
 ├── README.md                   # User documentation
 ├── TESTER.md                   # Automated testing format documentation
 ├── src/
-│   ├── milk_man/               # Core application package
-│   │   ├── __init__.py         # CLI entry point (`main()`)
-│   │   ├── app.py              # Interactive Rich REPL & input tokenizer
-│   │   ├── commands.py         # Command dispatcher & help texts
-│   │   ├── config.py           # Config state (client target port)
-│   │   └── work_path.py        # Active target project directory & cross-platform venv resolver
-│   ├── discover/               # API discovery & capture layer
-│   │   ├── openapi.py          # OpenAPI 3.0 & 3.1 JSON/YAML specification parser
-│   │   ├── scanner.py          # Framework URL scanners (Django resolver/AST, Flask, FastAPI)
-│   │   ├── scripts.py          # Standalone python AST & resolver inspection scripts
-│   │   └── traffic.py          # Cross-platform FastAPI reverse proxy capturing live HTTP traffic
-│   ├── db/                     # Data persistence & query layer
-│   │   ├── database.py         # endpoints.json read/write & public save/update API
-│   │   ├── merge.py            # Merge, lookup & deduplication rules
-│   │   ├── model.py            # Endpoint factory & route/method normalization
-│   │   └── inspect.py          # Formatted query & retrieval for REPL
-│   └── sender/                 # HTTP request execution and test-template generation
-│       ├── __init__.py         # Sender package marker
-│       └── sending.py          # Tester runner and template generator
+│   └── milk_man/               # The one installed package
+│       ├── __init__.py         # CLI entry point (`main()`)
+│       ├── app.py              # Interactive Rich REPL & input tokenizer
+│       ├── commands.py         # Command dispatcher & help texts
+│       ├── config.py           # Config state (client target port)
+│       ├── work_path.py        # Active target project directory & cross-platform venv resolver
+│       ├── discover/           # API discovery & capture layer
+│       │   ├── openapi.py      # OpenAPI 3.0 & 3.1 JSON/YAML specification parser
+│       │   ├── scanner.py      # Framework URL scanners (Django resolver/AST, Flask, FastAPI)
+│       │   ├── scripts.py      # Standalone python AST & resolver inspection scripts
+│       │   └── traffic.py      # Cross-platform FastAPI reverse proxy capturing live HTTP traffic
+│       ├── db/                 # Data persistence & query layer
+│       │   ├── database.py     # endpoints.json read/write & public save/update API
+│       │   ├── merge.py        # Merge, lookup & deduplication rules
+│       │   ├── model.py        # Endpoint factory & route/method normalization
+│       │   └── inspect.py      # Formatted query & retrieval for REPL
+│       └── sender/             # HTTP request execution and test-template generation
+│           └── sending.py      # Tester runner and template generator
 └── tests/                      # Pytest suite with isolated fixtures
     ├── conftest.py             # Shared fixtures (fake_project, seed_endpoints)
     ├── test_app.py
@@ -116,9 +115,9 @@ milk-man/
 ```
 
 ### Packaging & Module Distribution Note
-Currently, `src/` contains four top-level packages: `milk_man`, `db`, `discover`, and `sender`.
-- Imports use top-level package names: `from db.database import ...`, `from discover.scanner import ...`, and `from sender.sending import ...`.
-- The build configuration in `pyproject.toml` (`[tool.uv.build-backend]`) bundles all four modules (`["milk_man", "db", "discover", "sender"]`) so distribution wheels and editable installs include all required modules.
+`src/` holds a single package, `milk_man`; `db`, `discover` and `sender` are subpackages of it.
+- Always import through it: `from milk_man.db.database import ...`, `from milk_man.discover.scanner import ...`, `from milk_man.sender.sending import ...`. Never add a new top-level package: generic names such as `db` clash with packages in the target project's venv.
+- `pyproject.toml` sets `[tool.uv.build-backend] module-name = "milk_man"`.
 - Virtual environment detection in `work_path.py` and traffic proxy process management in `traffic.py` are cross-platform (supporting Linux, macOS, and Windows).
 
 ---
@@ -171,19 +170,19 @@ import is the exception: it sets the documented fields outright, so a detail
 the spec no longer documents goes back to `None`.
 
 ### 4.3 Route & Method Normalization
-- **Routes:** Handled via `db.model.route_key(route)`. Strips leading and trailing slashes and guarantees a leading slash (unless root `"/"`). Any segment holding a path variable (`<int:pk>`, `{id}`, `(?P<year>...)`) becomes `**var**`, and `re_path` anchors (`^`, `$`) are dropped. `new_endpoint` stores routes in this form.
-- **Variable matching:** The proxy uses `db.database.match_var_endpoints(path)` to record `/users/42` against a stored `/users/**var**`. A fixed route (`/users/me`) wins over a variable one.
-- **Methods:** Handled via `db.model.method_key(method)`. Returns uppercase (e.g. `"GET"`) or `None`.
+- **Routes:** Handled via `milk_man.db.model.route_key(route)`. Strips leading and trailing slashes and guarantees a leading slash (unless root `"/"`). Any segment holding a path variable (`<int:pk>`, `{id}`, `(?P<year>...)`) becomes `**var**`, and `re_path` anchors (`^`, `$`) are dropped. `new_endpoint` stores routes in this form.
+- **Variable matching:** The proxy uses `milk_man.db.database.match_var_endpoints(path)` to record `/users/42` against a stored `/users/**var**`. A fixed route (`/users/me`) wins over a variable one.
+- **Methods:** Handled via `milk_man.db.model.method_key(method)`. Returns uppercase (e.g. `"GET"`) or `None`.
 - **Identity:** An endpoint is uniquely identified by `(route_key(route), method_key(method))`.
 - **Methodless Merging:** When an endpoint is discovered via code scanning without a method (`method=None`), and later observed via live traffic with `method="GET"`, the deduplication logic in `db/merge.py` merges the records into the method-specific endpoint.
 
 ### 4.4 Data Access Rules
 Do **not** implement custom ad-hoc JSON file writing routines in new modules. Instead:
-- Use `db.model.new_endpoint(route, method, ...)` to build a record; never write the dict literal by hand.
-- Use `db.database.save_source_endpoints(pairs)` (or the `save_endpoints_to_file(routes, method=None)` wrapper) for routes found in source code.
-- Use `db.database.save_imported_endpoints(endpoints)` for spec imports.
-- Use `db.database.update_endpoint(route, **updates)` for updating endpoint details (such as observed traffic, response status, payloads).
-- Use `db.inspect.get_all()` or `db.inspect.get_details(route)` for read operations.
+- Use `milk_man.db.model.new_endpoint(route, method, ...)` to build a record; never write the dict literal by hand.
+- Use `milk_man.db.database.save_source_endpoints(pairs)` (or the `save_endpoints_to_file(routes, method=None)` wrapper) for routes found in source code.
+- Use `milk_man.db.database.save_imported_endpoints(endpoints)` for spec imports.
+- Use `milk_man.db.database.update_endpoint(route, **updates)` for updating endpoint details (such as observed traffic, response status, payloads).
+- Use `milk_man.db.inspect.get_all()` or `milk_man.db.inspect.get_details(route)` for read operations.
 
 ---
 
