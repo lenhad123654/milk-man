@@ -14,6 +14,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
+from milk_man import work_path
 from milk_man.db.merge import (
     deduplicate_endpoints,
     find_endpoint,
@@ -30,7 +31,6 @@ from milk_man.db.model import (
     new_endpoint,
     route_key,
 )
-from milk_man import work_path
 
 
 def match_var_endpoints(route1: str) -> str | None:
@@ -61,7 +61,7 @@ def match_var_endpoints(route1: str) -> str | None:
             continue
         if all(
             stored == "**var**" or stored == actual
-            for stored, actual in zip(split_endpoint, split_route1)
+            for stored, actual in zip(split_endpoint, split_route1, strict=True)
         ):
             return stored_route
 

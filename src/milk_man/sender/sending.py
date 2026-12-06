@@ -1,11 +1,12 @@
 import json
 from collections.abc import Mapping, Sequence
 from typing import Any
+
 import httpx
+
 from milk_man import work_path
 from milk_man.config import get_client_port
 from milk_man.work_path import ensure_data_dir
-
 
 TestData = Mapping[str, Any]
 NamedTest = tuple[str, TestData]

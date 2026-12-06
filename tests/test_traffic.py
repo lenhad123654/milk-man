@@ -81,6 +81,7 @@ def test_upstream_headers_remove_proxy_and_hop_by_hop_headers():
 
 def test_get_listening_pid_linux_ss(monkeypatch):
     import subprocess
+
     from milk_man.discover import traffic
 
     # Simulate ss output
@@ -102,6 +103,7 @@ def test_get_listening_pid_linux_ss(monkeypatch):
 
 def test_get_listening_pid_macos_lsof(monkeypatch):
     import subprocess
+
     from milk_man.discover import traffic
 
     # ss not found, lsof returns process
@@ -125,6 +127,7 @@ def test_get_listening_pid_macos_lsof(monkeypatch):
 
 def test_get_listening_pid_windows_netstat(monkeypatch):
     import subprocess
+
     from milk_man.discover import traffic
 
     # ss and lsof not found, netstat returns Windows connection

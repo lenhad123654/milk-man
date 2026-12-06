@@ -14,7 +14,9 @@ each other. We use monkeypatch to restore the original cwd after each test.
 
 import os
 import sys
+
 import pytest
+
 from milk_man import work_path
 
 

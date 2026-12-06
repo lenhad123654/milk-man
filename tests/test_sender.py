@@ -3,8 +3,9 @@ from pathlib import Path
 
 import httpx
 import pytest
-from milk_man.sender import sending
+
 from milk_man import config, work_path
+from milk_man.sender import sending
 
 
 def test_make_templates_creates_clean_tester_file(fake_project, seed_endpoints):

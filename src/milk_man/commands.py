@@ -1,13 +1,15 @@
 from milk_man import work_path
-from milk_man.discover.scanner import django_scan, flask_scan, fastapi_scan
-from milk_man.db.database import save_endpoints_to_file, save_fastapi_endpoints_to_file, clean_endpoints
+from milk_man.config import get_client_port, set_client_port
+from milk_man.db.database import (
+    clean_endpoints,
+    save_endpoints_to_file,
+    save_fastapi_endpoints_to_file,
+)
 from milk_man.db.inspect import get_all, get_details
 from milk_man.discover.openapi import import_openapi
-from milk_man.discover.traffic import proxy_is_listening, proxy_port
-from milk_man.config import get_client_port, set_client_port
-from milk_man.discover.traffic import app_choices
-from milk_man.sender.sending import send_all_tests, send_test, make_templates
-
+from milk_man.discover.scanner import django_scan, fastapi_scan, flask_scan
+from milk_man.discover.traffic import app_choices, proxy_is_listening, proxy_port
+from milk_man.sender.sending import make_templates, send_all_tests, send_test
 
 # Command definitions and dispatch.
 

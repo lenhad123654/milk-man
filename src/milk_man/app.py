@@ -3,6 +3,7 @@ import sys
 
 from rich.console import Console
 from rich.pretty import Pretty
+
 from milk_man.commands import main as command_main
 
 console = Console()

@@ -12,6 +12,7 @@ inspect functions produce user-facing strings.
 """
 
 import pytest
+
 from milk_man.db.inspect import get_all, get_details
 
 

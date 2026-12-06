@@ -1,6 +1,5 @@
 import os
 
-
 DEFAULT_CLIENT_PORT = 8000
 _client_port = int(os.environ.get("MILK_MAN_CLIENT_PORT", str(DEFAULT_CLIENT_PORT)))
 

@@ -1,7 +1,5 @@
-import sys
-from pathlib import Path
-from milk_man.discover import scanner
 from milk_man import work_path
+from milk_man.discover import scanner
 
 
 def test_find_target_file_ignores_virtualenvs(tmp_path, monkeypatch):

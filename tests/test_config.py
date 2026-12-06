@@ -16,7 +16,8 @@ Bad:   test_port_1, test_port_2
 """
 
 import pytest
-from milk_man.config import get_client_port, set_client_port, DEFAULT_CLIENT_PORT
+
+from milk_man.config import DEFAULT_CLIENT_PORT, get_client_port, set_client_port
 
 
 class TestGetClientPort:

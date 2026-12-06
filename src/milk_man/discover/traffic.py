@@ -10,13 +10,15 @@ import sys
 import time
 from contextlib import asynccontextmanager
 from typing import Any
-from fastapi import FastAPI, Path, Request, Response
+
 import httpx
-from milk_man.db.database import match_var_endpoints, update_endpoint
-from milk_man.discover.redact import redact
+from fastapi import FastAPI, Request, Response
+from starlette.datastructures import UploadFile
+
 from milk_man import work_path
 from milk_man.config import get_client_port
-from starlette.datastructures import UploadFile
+from milk_man.db.database import match_var_endpoints, update_endpoint
+from milk_man.discover.redact import redact
 
 logger = logging.getLogger(__name__)
 client: httpx.AsyncClient | None = None

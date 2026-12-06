@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 
+from milk_man import work_path
 from milk_man.db.database import (
     clean_endpoints,
     save_fastapi_endpoints_to_file,
@@ -13,7 +14,6 @@ from milk_man.db.database import (
 )
 from milk_man.db.merge import find_endpoint, same_route
 from milk_man.db.model import new_endpoint
-from milk_man import work_path
 
 
 def _saved(endpoints_file: Path) -> list[dict]:

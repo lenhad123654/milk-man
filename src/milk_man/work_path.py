@@ -2,7 +2,6 @@ import os
 import sys
 from pathlib import Path
 
-
 # The proxy subprocess does not run in the project directory, so it is told
 # the project through this variable.
 PROJECT_PATH_ENV = "MILK_MAN_PROJECT_PATH"
