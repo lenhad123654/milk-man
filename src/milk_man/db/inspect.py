@@ -14,10 +14,11 @@ def get_all() -> list[str]:
     with endpoints_file.open("r", encoding="utf-8") as file:
         data = json.load(file)
         # sort the data by route and method for consistent output
-        data.sort(key=lambda x: (x.get("route", ""), x.get("method", "")))
+        # .get() returns None for "method": null, so fall back explicitly.
+        data.sort(key=lambda x: (x.get("route") or "", x.get("method") or ""))
 
         return [
-            f"'{endpoint.get('route')}' [{endpoint.get('method', 'ANY')}]"
+            f"'{endpoint.get('route')}' [{endpoint.get('method') or 'ANY'}]"
             for endpoint in data
         ]
 

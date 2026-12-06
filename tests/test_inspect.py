@@ -70,6 +70,24 @@ class TestGetAll:
         assert len(result) == 1
         assert "ANY" in result[0]
 
+    def test_null_and_string_methods_sort_and_show_any(self, fake_project, seed_endpoints):
+        """Scans store "method": null; sorting that next to "GET" must not crash."""
+        seed_endpoints(
+            [
+                {"route": "/api/users", "method": "GET"},
+                {"route": "/api/users", "method": None},
+                {"route": "/api/health", "method": None},
+            ]
+        )
+
+        result = get_all()
+
+        assert result == [
+            "'/api/health' [ANY]",
+            "'/api/users' [ANY]",
+            "'/api/users' [GET]",
+        ]
+
     def test_returns_list_type(self, fake_project, seed_endpoints):
         """
         === TEST RETURN TYPES ===

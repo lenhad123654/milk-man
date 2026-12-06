@@ -16,3 +16,12 @@ def test_import_lists_each_operation_with_its_method(write_spec):
     result = commands.main("import", [str(spec_path)])
 
     assert result == ["GET /pets/**var**", "DELETE /pets/**var**"]
+
+
+def test_inspect_after_scan_django_lists_methodless_routes(fake_project):
+    (fake_project / "urls.py").write_text(
+        "urlpatterns = [path('api/users/', v), path('health/', v)]\n", encoding="utf-8"
+    )
+
+    assert commands.main("scan", ["django"]) == ["api/users/", "health/"]
+    assert commands.main("inspect", []) == ["'/api/users' [ANY]", "'/health' [ANY]"]
