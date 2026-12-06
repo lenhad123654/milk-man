@@ -430,11 +430,9 @@ async def proxy_request(request: Request) -> Response:
     ) as upstream_response:
         response_body = await upstream_response.aread()
 
-    response = Response(
-        content=response_body,
-        status_code=upstream_response.status_code,
-        headers=response_headers(upstream_response),
-    )
+    response = Response(content=response_body, status_code=upstream_response.status_code)
+    for key, value in response_headers(upstream_response):
+        response.headers.append(key, value)
 
     try:
         _record_exchange(request, recorded_body, response_body, response.status_code)
@@ -445,17 +443,18 @@ async def proxy_request(request: Request) -> Response:
     return response
 
 
-def response_headers(upstream_response: httpx.Response) -> dict[str, str]:
-    """Return the upstream response headers that are safe to send on.
+def response_headers(upstream_response: httpx.Response) -> list[tuple[str, str]]:
+    """Return the upstream response headers that are safe to send on, keeping repeats.
 
     aread() has already decoded the body, so content-encoding no longer applies,
-    and Starlette sets content-length from the decoded body.
+    and Starlette sets content-length from the decoded body. Repeated headers
+    such as Set-Cookie stay separate.
     """
-    return {
-        key: value
-        for key, value in upstream_response.headers.items()
+    return [
+        (key, value)
+        for key, value in upstream_response.headers.multi_items()
         if key.lower() not in HOP_BY_HOP_HEADERS | {"content-encoding"}
-    }
+    ]
 
 
 def _record_exchange(

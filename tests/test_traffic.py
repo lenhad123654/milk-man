@@ -299,3 +299,14 @@ def test_proxy_gzip_response_is_not_double_encoded(fake_project, monkeypatch):
     assert "content-encoding" not in response.headers
     assert response.headers["content-length"] == str(len(payload))
     assert response.headers["content-type"] == "application/json"
+
+
+def test_proxy_keeps_repeated_set_cookie_headers(fake_project, monkeypatch):
+    def backend(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200, headers=[("set-cookie", "a=1; Path=/"), ("set-cookie", "b=2; Path=/")]
+        )
+
+    response = _proxy_to(monkeypatch, backend).get("/login")
+
+    assert response.headers.get_list("set-cookie") == ["a=1; Path=/", "b=2; Path=/"]
