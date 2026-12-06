@@ -41,3 +41,22 @@ jobs:
         run: uv sync --locked
       - name: Ruff
         run: uv run --locked ruff check src tests
+
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+      - name: Build the sdist and wheel
+        run: uv build
+      - name: Install the wheel into a clean venv and import it
+        run: |
+          uv venv /tmp/wheel-venv
+          uv pip install --python /tmp/wheel-venv/bin/python dist/*.whl
+          cd /tmp
+          /tmp/wheel-venv/bin/python -I -c "import milk_man.db.database, milk_man.discover.traffic, milk_man.sender.sending"
+          if ls /tmp/wheel-venv/lib/python*/site-packages | grep -qxE "db|discover|sender"; then
+            echo "milk-man installed a top-level db, discover or sender package" >&2
+            exit 1
+          fi
