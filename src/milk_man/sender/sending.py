@@ -166,14 +166,14 @@ def make_templates() -> str:
                 "url": f"{base_url}/{path.lstrip('/')}",
                 "method": method,
                 "body": endpoint.get("body", None),
-                "expected": {
-                    # Observed status first, then the documented one, then 200.
-                    "status_code": endpoint.get("response_status")
-                    or endpoint.get("documented_status")
-                    or endpoint.get("status_code", 200),
-                },
+                # A bare int checks only the status code. A {"status_code": N}
+                # object would also compare the body, so it could never pass.
+                # Observed status first, then the documented one, then 200.
+                "expected": endpoint.get("response_status")
+                or endpoint.get("documented_status")
+                or 200,
             }
-            write_data.update({test_name: test_data})
+            write_data[test_name] = test_data
 
         tf.write(json.dumps(write_data, indent=4))
 

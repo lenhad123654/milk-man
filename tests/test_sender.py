@@ -1,6 +1,7 @@
 import json
 from pathlib import Path
 
+import httpx
 import pytest
 from milk_man.sender import sending
 from milk_man import config, work_path
@@ -31,11 +32,11 @@ def test_make_templates_creates_clean_tester_file(fake_project, seed_endpoints):
     content = json.loads(tester_file.read_text(encoding="utf-8"))
     assert "api-users-post" in content
     assert content["api-users-post"]["method"] == "POST"
-    assert content["api-users-post"]["expected"]["status_code"] == 201
+    assert content["api-users-post"]["expected"] == 201
 
     assert "health-get" in content
     assert content["health-get"]["method"] == "GET"
-    assert content["health-get"]["expected"]["status_code"] == 200
+    assert content["health-get"]["expected"] == 200
 
 
 def test_make_templates_missing_endpoints(fake_project):
@@ -90,8 +91,8 @@ def test_make_templates_expects_documented_status_until_traffic_is_seen(
     sending.make_templates()
 
     content = json.loads(work_path.tester_file().read_text(encoding="utf-8"))
-    assert content["pets-**var**-delete"]["expected"]["status_code"] == 204
-    assert content["pets-**var**-put"]["expected"]["status_code"] == 200
+    assert content["pets-**var**-delete"]["expected"] == 204
+    assert content["pets-**var**-put"]["expected"] == 200
 
 
 @pytest.mark.parametrize("content", ["{not json", "[1, 2]"])
@@ -113,3 +114,23 @@ def test_make_templates_writes_full_urls_on_the_client_port(
     content = json.loads(work_path.tester_file().read_text(encoding="utf-8"))
     assert content["root-get"]["url"] == "http://127.0.0.1:9001/"
     assert content["api-users-get"]["url"] == "http://127.0.0.1:9001/api/users"
+    assert content["api-users-get"]["expected"] == 200
+
+
+def test_generated_template_passes_against_a_matching_response(
+    fake_project, seed_endpoints, monkeypatch
+):
+    seed_endpoints([{"route": "/health", "method": "GET", "response_status": 200}])
+    sending.make_templates()
+    seen = []
+
+    def fake_request(method, url, **kwargs):
+        seen.append((method, url))
+        return httpx.Response(200, json={"status": "ok"}, request=httpx.Request(method, url))
+
+    monkeypatch.setattr(sending.httpx, "request", fake_request)
+
+    result = sending.send_all_tests()
+
+    assert "PASSED" in result
+    assert seen == [("GET", f"http://127.0.0.1:{config.get_client_port()}/health")]
