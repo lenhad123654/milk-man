@@ -8,6 +8,7 @@ import json
 import os
 import sys
 import tempfile
+import time
 from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -112,10 +113,27 @@ def _atomic_write_text(target: Path, text: str) -> None:
             file.write(text)
             file.flush()
             os.fsync(file.fileno())
-        os.replace(temp_name, target)
+        _replace_with_retry(temp_name, target)
     except BaseException:
         Path(temp_name).unlink(missing_ok=True)
         raise
+
+
+def _replace_with_retry(source: str, target: Path) -> None:
+    """os.replace, retried briefly on Windows.
+
+    Windows refuses to replace a file another process has open, and readers
+    (inspect, the proxy's route lookup) open endpoints.json without the lock.
+    """
+    attempts = 20 if sys.platform == "win32" else 1
+    for attempt in range(attempts):
+        try:
+            os.replace(source, target)
+            return
+        except PermissionError:
+            if attempt == attempts - 1:
+                raise
+            time.sleep(0.05)
 
 
 @contextmanager
