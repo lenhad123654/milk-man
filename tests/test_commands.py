@@ -1,5 +1,7 @@
 """Tests for milk_man.commands.main dispatch output."""
 
+import pytest
+
 from milk_man import commands
 
 
@@ -31,3 +33,10 @@ def test_scan_unknown_framework_returns_error(fake_project):
     result = commands.main("scan", ["rails"])
 
     assert result == "Error: Unknown framework: rails. Use django, flask or fastapi."
+
+
+@pytest.mark.parametrize("framework", ["flask", "fastapi"])
+def test_scan_empty_result_does_not_crash(fake_project, framework):
+    (fake_project / "app.py").write_text("print('no routes here')\n", encoding="utf-8")
+
+    assert commands.main("scan", [framework]) == []

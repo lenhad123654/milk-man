@@ -31,6 +31,8 @@ def main(command: str, args: list[str]) -> str | list[str] | None:
                 "Use django, flask or fastapi."
             )
 
+        if isinstance(url_patterns, list) and not url_patterns:
+            return []
         if isinstance(url_patterns, list) and isinstance(url_patterns[0], dict):
             save_fastapi_endpoints_to_file(url_patterns)
             return url_patterns
