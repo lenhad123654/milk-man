@@ -310,3 +310,16 @@ def test_proxy_keeps_repeated_set_cookie_headers(fake_project, monkeypatch):
     response = _proxy_to(monkeypatch, backend).get("/login")
 
     assert response.headers.get_list("set-cookie") == ["a=1; Path=/", "b=2; Path=/"]
+
+
+@pytest.mark.parametrize(
+    ("error", "status"),
+    [(httpx.ConnectError("refused"), 502), (httpx.ReadTimeout("slow"), 504)],
+)
+def test_proxy_upstream_failure_returns_gateway_error(fake_project, monkeypatch, error, status):
+    def backend(request: httpx.Request) -> httpx.Response:
+        raise error
+
+    response = _proxy_to(monkeypatch, backend).get("/anything")
+
+    assert response.status_code == status

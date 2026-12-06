@@ -425,10 +425,21 @@ async def proxy_request(request: Request) -> Response:
     body = await request.body()
     recorded_body = await build_body(request)
 
-    async with client.stream(
-        method=request.method, url=target_url, headers=headers, content=body
-    ) as upstream_response:
-        response_body = await upstream_response.aread()
+    try:
+        async with client.stream(
+            method=request.method, url=target_url, headers=headers, content=body
+        ) as upstream_response:
+            response_body = await upstream_response.aread()
+    except httpx.TimeoutException as error:
+        return Response(
+            content=f"Gateway Timeout: the target API did not respond ({error}).",
+            status_code=504,
+        )
+    except httpx.RequestError as error:
+        return Response(
+            content=f"Bad Gateway: could not reach the target API ({error}).",
+            status_code=502,
+        )
 
     response = Response(content=response_body, status_code=upstream_response.status_code)
     for key, value in response_headers(upstream_response):
