@@ -279,3 +279,23 @@ def test_corrupt_endpoints_file_does_not_break_proxied_response(
 
     assert response.status_code == 200
     assert response.json() == {"ok": True}
+
+
+def test_proxy_gzip_response_is_not_double_encoded(fake_project, monkeypatch):
+    import gzip
+
+    payload = b'{"message": "hello hello hello hello"}'
+
+    def backend(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            content=gzip.compress(payload),
+            headers={"content-encoding": "gzip", "content-type": "application/json"},
+        )
+
+    response = _proxy_to(monkeypatch, backend).get("/greeting")
+
+    assert response.content == payload
+    assert "content-encoding" not in response.headers
+    assert response.headers["content-length"] == str(len(payload))
+    assert response.headers["content-type"] == "application/json"

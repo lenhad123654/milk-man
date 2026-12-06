@@ -433,7 +433,7 @@ async def proxy_request(request: Request) -> Response:
     response = Response(
         content=response_body,
         status_code=upstream_response.status_code,
-        headers=dict(upstream_response.headers),
+        headers=response_headers(upstream_response),
     )
 
     try:
@@ -443,6 +443,19 @@ async def proxy_request(request: Request) -> Response:
         # break the response the client is waiting for.
         logger.warning("Could not record %s %s", request.method, request.url.path, exc_info=True)
     return response
+
+
+def response_headers(upstream_response: httpx.Response) -> dict[str, str]:
+    """Return the upstream response headers that are safe to send on.
+
+    aread() has already decoded the body, so content-encoding no longer applies,
+    and Starlette sets content-length from the decoded body.
+    """
+    return {
+        key: value
+        for key, value in upstream_response.headers.items()
+        if key.lower() not in HOP_BY_HOP_HEADERS | {"content-encoding"}
+    }
 
 
 def _record_exchange(
