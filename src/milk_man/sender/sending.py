@@ -14,7 +14,7 @@ def check_exists() -> bool:
     return work_path.tester_file().exists()
 
 
-def get_all_tests() -> dict[str, TestData]:
+def get_all_tests() -> dict[str, TestData] | str:
     """Load all tests from tester.json; {} if missing, or an error string if unreadable."""
     tests_file = work_path.tester_file()
     if not tests_file.exists():
@@ -22,9 +22,12 @@ def get_all_tests() -> dict[str, TestData]:
 
     try:
         with tests_file.open(encoding="utf-8") as file:
-            return json.load(file)
+            tests = json.load(file)
     except (OSError, json.JSONDecodeError) as error:
         return f"Error reading tests file: {error}"
+    if not isinstance(tests, dict):
+        return "Error reading tests file: the top-level value must be a JSON object."
+    return tests
 
 
 def _send_named_test(test_name: str, test_data: TestData) -> str:
@@ -66,9 +69,13 @@ def send_all_tests() -> str:
     if not check_exists():
         return "No tests found. Please create a test file first."
 
+    tests = get_all_tests()
+    if isinstance(tests, str):
+        return tests
+
     messages = [
         _send_named_test(test_name, test_data)
-        for test_name, test_data in get_all_tests().items()
+        for test_name, test_data in tests.items()
     ]
     return "\n".join(messages)
 
@@ -79,6 +86,8 @@ def send_test(test_name: str) -> str:
         return "No tests found. Please create a test file first."
 
     tests = get_all_tests()
+    if isinstance(tests, str):
+        return tests
     if test_name not in tests:
         return f"Test '{test_name}' not found."
 

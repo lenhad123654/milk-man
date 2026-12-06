@@ -1,5 +1,7 @@
 import json
 from pathlib import Path
+
+import pytest
 from milk_man.sender import sending
 from milk_man import work_path
 
@@ -89,3 +91,11 @@ def test_make_templates_expects_documented_status_until_traffic_is_seen(
     content = json.loads(work_path.tester_file().read_text(encoding="utf-8"))
     assert content["pets-**var**-delete"]["expected"]["status_code"] == 204
     assert content["pets-**var**-put"]["expected"]["status_code"] == 200
+
+
+@pytest.mark.parametrize("content", ["{not json", "[1, 2]"])
+def test_unreadable_tester_file_returns_error_instead_of_crashing(fake_project, content):
+    work_path.tester_file().write_text(content, encoding="utf-8")
+
+    assert sending.send_all_tests().startswith("Error reading tests file")
+    assert sending.send_test("anything").startswith("Error reading tests file")
