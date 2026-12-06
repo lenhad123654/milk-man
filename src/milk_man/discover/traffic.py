@@ -352,7 +352,8 @@ def app_choices(choice: str, client_port: int) -> FastAPI:
     """
     global proxy_process
     project_path = work_path.path
-    source_path = pathlib.Path(__file__).resolve().parents[2]
+    # The directory that holds the milk_man package (src/ or site-packages).
+    package_root = pathlib.Path(__file__).resolve().parents[2]
 
     if choice == "open":
         if proxy_process is not None and proxy_process.poll() is None:
@@ -360,14 +361,11 @@ def app_choices(choice: str, client_port: int) -> FastAPI:
 
         env = os.environ.copy()
         env["MILK_MAN_CLIENT_PORT"] = str(client_port)
-        source_str = str(source_path)
-        existing_pythonpath = env.get("PYTHONPATH", "")
-        env["PYTHONPATH"] = (
-            f"{source_str}{os.pathsep}{existing_pythonpath}"
-            if existing_pythonpath
-            else source_str
-        )
+        env[work_path.PROJECT_PATH_ENV] = str(project_path)
         listening_port = proxy_port()
+        # "python -m" and uvicorn both put the working directory first on
+        # sys.path. Running from the package root rather than the project
+        # keeps a planted uvicorn.py or httpx.py in the project from loading.
         proxy_process = subprocess.Popen(
             [
                 sys.executable,
@@ -375,13 +373,13 @@ def app_choices(choice: str, client_port: int) -> FastAPI:
                 "uvicorn",
                 "milk_man.discover.traffic:app",
                 "--app-dir",
-                str(source_path),
+                str(package_root),
                 "--host",
                 "127.0.0.1",
                 "--port",
                 str(listening_port),
             ],
-            cwd=project_path,
+            cwd=package_root,
             env=env,
         )
         _save_proxy_pid(proxy_process.pid)

@@ -120,6 +120,7 @@ milk-man/
 `src/` holds a single package, `milk_man`; `db`, `discover` and `sender` are subpackages of it.
 - Always import through it: `from milk_man.db.database import ...`, `from milk_man.discover.scanner import ...`, `from milk_man.sender.sending import ...`. Never add a new top-level package: generic names such as `db` clash with packages in the target project's venv.
 - `pyproject.toml` sets `[tool.uv.build-backend] module-name = "milk_man"`.
+- The proxy runs as `uvicorn milk_man.discover.traffic:app` with its working directory set to the directory holding `milk_man`, never the target project, and learns the project from `MILK_MAN_PROJECT_PATH`.
 - Virtual environment detection in `work_path.py` and traffic proxy process management in `traffic.py` are cross-platform (supporting Linux, macOS, and Windows).
 
 ### Running untrusted projects

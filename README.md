@@ -371,6 +371,7 @@ Milk-Man includes platform-specific support for Windows, macOS, and Linux:
 | :--- | :--- | :--- |
 | `MILK_MAN_PROXY_PORT` | `12345` | Port on which the Milk-Man reverse proxy listens. |
 | `MILK_MAN_CLIENT_PORT` | `8000` | Target service port to which live requests are forwarded. |
+| `MILK_MAN_PROJECT_PATH` | current directory | Project directory to start in. Milk-Man sets it for the proxy, which does not run inside the project. |
 
 ---
 
