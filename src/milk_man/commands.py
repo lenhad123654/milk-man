@@ -40,6 +40,8 @@ def main(command: str, args: list[str]) -> str | list[str] | None:
             save_endpoints_to_file(url_patterns)
             return url_patterns
 
+        if isinstance(url_patterns, str) and url_patterns.startswith("Error"):
+            return url_patterns
         return f"Error: {url_patterns}"
 
     elif command in {"import", "openapi"}:

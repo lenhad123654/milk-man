@@ -40,3 +40,9 @@ def test_scan_empty_result_does_not_crash(fake_project, framework):
     (fake_project / "app.py").write_text("print('no routes here')\n", encoding="utf-8")
 
     assert commands.main("scan", [framework]) == []
+
+
+def test_scan_django_error_is_not_double_prefixed(fake_project):
+    result = commands.main("scan", ["django"])
+
+    assert result == "Error: No urls.py file found in the project directory."
