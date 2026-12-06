@@ -523,3 +523,30 @@ def test_write_is_atomic_and_leaves_no_temp_files(endpoints_file, monkeypatch):
     assert not any(path.exists() for path in temp_files)
     leftovers = [p.name for p in endpoints_file.parent.iterdir() if p.name.endswith(".tmp")]
     assert leftovers == []
+
+
+def test_concurrent_writers_do_not_lose_updates(endpoints_file):
+    """The REPL and the proxy write from separate processes; the lock serialises them."""
+    import multiprocessing
+
+    context = multiprocessing.get_context("spawn")
+    processes = [
+        context.Process(target=_save_routes_in_child, args=(str(endpoints_file.parents[1]), i))
+        for i in range(4)
+    ]
+    for process in processes:
+        process.start()
+    for process in processes:
+        process.join(timeout=30)
+        assert process.exitcode == 0
+
+    routes = {record["route"] for record in json.loads(endpoints_file.read_text(encoding="utf-8"))}
+    assert routes == {f"/worker{i}/route{j}" for i in range(4) for j in range(10)}
+
+
+def _save_routes_in_child(project: str, worker: int) -> None:
+    from milk_man import work_path
+
+    work_path.path = project
+    for j in range(10):
+        save_endpoints_to_file([f"/worker{worker}/route{j}"], method="GET")

@@ -6,6 +6,7 @@ Normalization lives in milk_man.db.model and merge rules in milk_man.db.merge.
 
 import json
 import os
+import sys
 import tempfile
 from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
@@ -118,17 +119,51 @@ def _atomic_write_text(target: Path, text: str) -> None:
 
 
 @contextmanager
+def _file_lock(lock_path: Path) -> Iterator[None]:
+    """Hold an exclusive lock on lock_path, shared by every milk-man process.
+
+    The lock lives in its own file because _atomic_write_text replaces
+    endpoints.json, and a lock on a replaced file protects nothing.
+    Not reentrant: never nest two locks on the same path in one process.
+    """
+    lock_path.parent.mkdir(parents=True, exist_ok=True)
+    with lock_path.open("a+b") as lock_file:
+        if sys.platform == "win32":
+            import msvcrt
+
+            lock_file.seek(0)
+            # LK_LOCK retries for about 10 seconds, then raises OSError.
+            msvcrt.locking(lock_file.fileno(), msvcrt.LK_LOCK, 1)
+            try:
+                yield
+            finally:
+                lock_file.seek(0)
+                msvcrt.locking(lock_file.fileno(), msvcrt.LK_UNLCK, 1)
+        else:
+            import fcntl
+
+            fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX)
+            try:
+                yield
+            finally:
+                fcntl.flock(lock_file.fileno(), fcntl.LOCK_UN)
+
+
+@contextmanager
 def _endpoint_store() -> Iterator[list[Endpoint]]:
     """Load deduplicated endpoints, let the caller change the list in place,
     then deduplicate and save it.
 
-    After the block exits the list holds the deduplicated records that were saved.
+    The REPL and the proxy are separate processes, so the whole
+    read-modify-write holds a file lock. After the block exits the list holds
+    the deduplicated records that were saved.
     """
     endpoints_file = work_path.endpoints_file()
-    endpoints = deduplicate_endpoints(_read_endpoints(endpoints_file))
-    yield endpoints
-    endpoints[:] = deduplicate_endpoints(endpoints)
-    _write_endpoints(endpoints_file, endpoints)
+    with _file_lock(endpoints_file.with_name(endpoints_file.name + ".lock")):
+        endpoints = deduplicate_endpoints(_read_endpoints(endpoints_file))
+        yield endpoints
+        endpoints[:] = deduplicate_endpoints(endpoints)
+        _write_endpoints(endpoints_file, endpoints)
 
 
 def _upsert_source_endpoint(
