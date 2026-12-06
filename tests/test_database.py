@@ -499,3 +499,27 @@ def test_writing_normalizes_routes_stored_by_older_versions(
     clean_endpoints()
 
     assert [e["route"] for e in saved(endpoints_file)] == ["/products/**var**"]
+
+
+def test_write_is_atomic_and_leaves_no_temp_files(endpoints_file, monkeypatch):
+    """A write that fails at the swap must leave the previous file intact."""
+    from milk_man.db import database
+
+    save_endpoints_to_file(["/before"], method="GET")
+    original = endpoints_file.read_text(encoding="utf-8")
+    temp_files = []
+
+    def failing_replace(source, target):
+        temp_files.append(Path(source))
+        assert Path(source).exists()
+        raise OSError("disk full")
+
+    monkeypatch.setattr(database.os, "replace", failing_replace)
+    with pytest.raises(OSError):
+        save_endpoints_to_file(["/after"], method="GET")
+
+    assert temp_files, "the write never reached the swap"
+    assert endpoints_file.read_text(encoding="utf-8") == original
+    assert not any(path.exists() for path in temp_files)
+    leftovers = [p.name for p in endpoints_file.parent.iterdir() if p.name.endswith(".tmp")]
+    assert leftovers == []

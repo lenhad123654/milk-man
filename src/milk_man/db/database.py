@@ -5,6 +5,8 @@ Normalization lives in milk_man.db.model and merge rules in milk_man.db.merge.
 """
 
 import json
+import os
+import tempfile
 from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -93,9 +95,26 @@ def _write_endpoints(endpoints_file: Path, endpoints: list[Endpoint]) -> None:
                 endpoint[field] = body_as_dict(endpoint[field])
         for field in (*DOCUMENTED_FIELDS, "example_route"):
             endpoint.setdefault(field, None)
-    with endpoints_file.open("w", encoding="utf-8") as file:
-        json.dump(endpoints, file, indent=4)
-        file.write("\n")
+    _atomic_write_text(endpoints_file, json.dumps(endpoints, indent=4) + "\n")
+
+
+def _atomic_write_text(target: Path, text: str) -> None:
+    """Write text to a temporary file beside target, then swap it into place.
+
+    Readers see either the old file or the new one, never a half-written one.
+    """
+    fd, temp_name = tempfile.mkstemp(
+        dir=target.parent, prefix=f".{target.name}.", suffix=".tmp"
+    )
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as file:
+            file.write(text)
+            file.flush()
+            os.fsync(file.fileno())
+        os.replace(temp_name, target)
+    except BaseException:
+        Path(temp_name).unlink(missing_ok=True)
+        raise
 
 
 @contextmanager
