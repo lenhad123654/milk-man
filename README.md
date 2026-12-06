@@ -56,7 +56,7 @@ API test templates.
 - **OpenAPI 3.0 and 3.1 importer:** Reads JSON or YAML contracts, resolves local `$ref` pointers, and extracts request and response schemas.
 - **Endpoint deduplication:** Merges declared routes, live traffic observations, and imported specifications.
 - **HTTP test runner:** Generates test templates from the endpoint database with `test make` and runs configured tests.
-- **Captured data stays private:** The `milk-man/` folder gets a `.gitignore` containing `*`, so `endpoints.json` and `tester.json` are not committed; delete that file if you want to commit them.
+- **Captured data stays private:** Values of secret-looking keys (`password`, `token`, `api_key`, `session`, ...) in request bodies, query strings and JSON responses are stored as `[REDACTED]`. The `milk-man/` folder gets a `.gitignore` containing `*`, so `endpoints.json` and `tester.json` are not committed; delete that file if you want to commit them.
 - **Cross-platform support:** Supports Linux, macOS, and Windows, including platform-specific virtual environment and process handling.
 - **Interactive REPL:** Provides command-line inspection, formatted output, and a small set of natural-language aliases.
 

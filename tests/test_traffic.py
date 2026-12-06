@@ -336,3 +336,29 @@ def test_proxy_forwards_query_without_rewriting_it(fake_project, monkeypatch):
     client.get("/search?next=http://testserver/x&q=1")
 
     assert seen == ["http://backend/search?next=http://testserver/x&q=1"]
+
+
+def test_proxy_stores_secrets_redacted(fake_project, monkeypatch, stored):
+    def backend(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200, json={"access_token": "eyJ.secret", "user": {"id": 1, "password": "x"}}
+        )
+
+    client = _proxy_to(monkeypatch, backend)
+    client.post(
+        "/login?api_key=abc&page=2",
+        json={"username": "ada", "password": "hunter2", "author": "ada"},
+    )
+
+    record = stored()[("/login", "POST")]
+    assert record["body"] == {
+        "api_key": "[REDACTED]",
+        "page": "2",
+        "username": "ada",
+        "password": "[REDACTED]",
+        "author": "ada",
+    }
+    assert record["response_body"] == {
+        "access_token": "[REDACTED]",
+        "user": {"id": 1, "password": "[REDACTED]"},
+    }

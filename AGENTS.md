@@ -89,6 +89,7 @@ milk-man/
 │       ├── work_path.py        # Active project directory, data dir & cross-platform venv resolver
 │       ├── discover/           # API discovery & capture layer
 │       │   ├── openapi.py      # OpenAPI 3.0 & 3.1 JSON/YAML specification parser
+│       │   ├── redact.py       # Masks secret-looking keys in captured traffic
 │       │   ├── scanner.py      # Framework URL scanners (Django resolver/AST, Flask, FastAPI)
 │       │   ├── scripts.py      # Standalone python AST & resolver inspection scripts
 │       │   └── traffic.py      # Cross-platform FastAPI reverse proxy capturing live HTTP traffic
@@ -108,6 +109,7 @@ milk-man/
     ├── test_db_helpers.py
     ├── test_inspect.py
     ├── test_openapi.py
+    ├── test_redact.py
     ├── test_scanner.py
     ├── test_sender.py
     ├── test_traffic.py
@@ -179,6 +181,7 @@ the spec no longer documents goes back to `None`.
 ### 4.4 Storage Safety
 - Writes go through `_endpoint_store()`, which holds a cross-process file lock (`endpoints.json.lock`) for the whole read-modify-write and swaps the file in atomically. The REPL and the proxy are separate processes, so never write `endpoints.json` any other way. The lock is not reentrant: never nest `_endpoint_store()`.
 - Call `work_path.ensure_data_dir()` before creating files in the data dir; it adds a `.gitignore` that keeps captured data out of git.
+- The proxy masks secret-looking keys (`milk_man.discover.redact`) in request bodies, query values and JSON responses before storing them.
 
 ### 4.5 Data Access Rules
 Do **not** implement custom ad-hoc JSON file writing routines in new modules. Instead:

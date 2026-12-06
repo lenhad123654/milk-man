@@ -1,3 +1,4 @@
+import json
 import logging
 import os
 import pathlib
@@ -12,6 +13,7 @@ from typing import Any
 from fastapi import FastAPI, Path, Request, Response
 import httpx
 from milk_man.db.database import match_var_endpoints, update_endpoint
+from milk_man.discover.redact import redact
 from milk_man import work_path
 from milk_man.config import get_client_port
 from starlette.datastructures import UploadFile
@@ -264,7 +266,8 @@ def _close_proxy_process() -> None:
 async def build_body(request: Request) -> dict[str, Any]:
     """Build a dict of the request's query parameters and JSON/form payload for recording.
 
-    Repeated keys become lists and uploaded files are replaced by filenames.
+    Repeated keys become lists, uploaded files are replaced by filenames, and
+    the values of secret-looking keys (password, token, api_key...) are masked.
     """
     body: dict[str, Any] = {}
 
@@ -302,7 +305,7 @@ async def build_body(request: Request) -> dict[str, Any]:
             else:
                 body[key] = [body[key], value]
 
-    return body
+    return redact(body)
 
 
 def file_handler(value: Any) -> Any:
@@ -471,13 +474,26 @@ def response_headers(upstream_response: httpx.Response) -> list[tuple[str, str]]
     ]
 
 
+def recorded_response_body(response_body: bytes) -> Any:
+    """Return the response body to store: parsed JSON with secrets masked, or text."""
+    if not response_body:
+        return None
+    text = response_body.decode("utf-8", errors="replace")
+    try:
+        parsed = json.loads(text)
+    except ValueError:
+        return text
+    return redact(parsed) if isinstance(parsed, (dict, list)) else text
+
+
 def _record_exchange(
     request: Request, recorded_body: dict[str, Any], response_body: bytes, status: int
 ) -> None:
     """Store one proxied request and its response in endpoints.json."""
     var_route = match_var_endpoints(request.url.path)
     # Only a "**var**" route gets an example: the concrete path makes test
-    # templates usable. The query string is left out as it may hold tokens.
+    # templates usable. The query string is left out as it may hold tokens;
+    # query values in the recorded body are masked by build_body instead.
     example = {"example_route": request.url.path} if var_route else {}
     update_endpoint(
         route=var_route or request.url.path,
@@ -487,9 +503,7 @@ def _record_exchange(
             "observed_by": {
                 "live_traffic": True,
             },
-            "response_body": (
-                response_body.decode("utf-8", errors="replace") if response_body else None
-            ),
+            "response_body": recorded_response_body(response_body),
             "response_status": status,
             **example,
         },

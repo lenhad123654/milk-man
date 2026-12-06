@@ -139,7 +139,9 @@ contains a full URL (`http://127.0.0.1:<port>` plus the endpoint route, where
 body seen in live traffic, and an `expected` status code as a plain number:
 the latest status seen in live traffic, or else the status documented by an
 imported spec, or else 200. Change the host in the URL if the target API runs
-elsewhere.
+elsewhere. Captured secrets (passwords, tokens, API keys) are stored as
+`[REDACTED]`, so replace any `[REDACTED]` value in a generated body with a real
+one before running the test.
 
 Routes with path variables are stored as `**var**` (for example
 `/users/**var**`). If the traffic proxy has seen a request for such a route,
