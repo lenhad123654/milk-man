@@ -93,7 +93,7 @@ milk-man/
 │       │   ├── scripts.py      # Standalone python AST & resolver inspection scripts
 │       │   └── traffic.py      # Cross-platform FastAPI reverse proxy capturing live HTTP traffic
 │       ├── db/                 # Data persistence & query layer
-│       │   ├── database.py     # endpoints.json read/write & public save/update API
+│       │   ├── database.py     # endpoints.json locked, atomic read/write & public save/update API
 │       │   ├── merge.py        # Merge, lookup & deduplication rules
 │       │   ├── model.py        # Endpoint factory & route/method normalization
 │       │   └── inspect.py      # Formatted query & retrieval for REPL
@@ -177,6 +177,7 @@ the spec no longer documents goes back to `None`.
 - **Methodless Merging:** When an endpoint is discovered via code scanning without a method (`method=None`), and later observed via live traffic with `method="GET"`, the deduplication logic in `db/merge.py` merges the records into the method-specific endpoint.
 
 ### 4.4 Storage Safety
+- Writes go through `_endpoint_store()`, which holds a cross-process file lock (`endpoints.json.lock`) for the whole read-modify-write and swaps the file in atomically. The REPL and the proxy are separate processes, so never write `endpoints.json` any other way. The lock is not reentrant: never nest `_endpoint_store()`.
 - Call `work_path.ensure_data_dir()` before creating files in the data dir; it adds a `.gitignore` that keeps captured data out of git.
 
 ### 4.5 Data Access Rules
