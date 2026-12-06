@@ -91,7 +91,7 @@ milk-man/
 │       │   ├── openapi.py      # OpenAPI 3.0 & 3.1 JSON/YAML specification parser
 │       │   ├── redact.py       # Masks secret-looking keys in captured traffic
 │       │   ├── scanner.py      # Framework URL scanners (Django resolver/AST, Flask, FastAPI)
-│       │   ├── scripts.py      # Standalone python AST & resolver inspection scripts
+│       │   ├── scripts.py      # In-process AST route extractors & the Django resolver script
 │       │   └── traffic.py      # Cross-platform FastAPI reverse proxy capturing live HTTP traffic
 │       ├── db/                 # Data persistence & query layer
 │       │   ├── database.py     # endpoints.json locked, atomic read/write & public save/update API

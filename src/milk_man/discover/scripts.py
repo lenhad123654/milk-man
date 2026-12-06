@@ -1,24 +1,101 @@
-DJANGO_AST_SEARCH = (
-    ""
-    "import ast\n"
-    "import json\n"
-    "import pathlib\n"
-    "urls_file = pathlib.Path(__import__('sys').argv[1])\n"
-    "tree = ast.parse(urls_file.read_text(encoding='utf-8'))\n"
-    "url_routes = []\n"
-    "for node in ast.walk(tree):\n"
-    "    if not isinstance(node, ast.Call):\n"
-    "        continue\n"
-    "    if not isinstance(node.func, ast.Name):\n"
-    "        continue\n"
-    "    if node.func.id not in {'path', 're_path'} or not node.args:\n"
-    "        continue\n"
-    "    route = node.args[0]\n"
-    "    if isinstance(route, ast.Constant) and isinstance(route.value, str):\n"
-    "        url_routes.append(route.value)\n"
-    "url_routes = list(dict.fromkeys(url_routes))\n"
-    "print(json.dumps(url_routes))"
-)
+"""Route extraction for each framework.
+
+The AST functions only parse source text with ast.parse, which never runs
+it, so they are safe on untrusted projects and run in the milk-man process.
+DJANGO_RESOLVER_SEARCH is different: it imports the project's settings and
+URL modules, so it runs project code.
+"""
+
+import ast
+
+HTTP_METHODS = {"get", "post", "put", "delete", "patch", "options", "head", "trace"}
+
+
+def _string_value(node: ast.AST | None) -> str | None:
+    """Return the value of a string literal node, or None."""
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        return node.value
+    return None
+
+
+def _keyword(call: ast.Call, name: str) -> ast.expr | None:
+    """Return the value of a call's keyword argument, or None."""
+    for keyword in call.keywords:
+        if keyword.arg == name:
+            return keyword.value
+    return None
+
+
+def _route_decorators(tree: ast.AST) -> list[ast.Call]:
+    """Return every call-style decorator on an attribute, like @app.get(...)."""
+    return [
+        decorator
+        for node in ast.walk(tree)
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+        for decorator in node.decorator_list
+        if isinstance(decorator, ast.Call) and isinstance(decorator.func, ast.Attribute)
+    ]
+
+
+def django_ast_routes(source: str) -> list[str]:
+    """Return the string routes passed to path() and re_path() in a urls.py source."""
+    url_routes = []
+    for node in ast.walk(ast.parse(source)):
+        if not isinstance(node, ast.Call) or not isinstance(node.func, ast.Name):
+            continue
+        if node.func.id not in {"path", "re_path"} or not node.args:
+            continue
+        route = _string_value(node.args[0])
+        if route is not None:
+            url_routes.append(route)
+    return list(dict.fromkeys(url_routes))
+
+
+def flask_ast_routes(source: str) -> list[str]:
+    """Return the routes of @app.route() / @blueprint.route() decorators in a source."""
+    url_routes = []
+    for decorator in _route_decorators(ast.parse(source)):
+        if decorator.func.attr != "route" or not decorator.args:  # type: ignore[attr-defined]
+            continue
+        route = _string_value(decorator.args[0])
+        if route is not None:
+            url_routes.append(route)
+    return list(dict.fromkeys(url_routes))
+
+
+def fastapi_ast_routes(source: str) -> list[dict[str, str]]:
+    """Return {"route", "method"} dicts for FastAPI route decorators in a source."""
+    url_routes = []
+    for decorator in _route_decorators(ast.parse(source)):
+        decorator_name = decorator.func.attr.lower()  # type: ignore[attr-defined]
+        if decorator_name not in HTTP_METHODS | {"api_route"}:
+            continue
+
+        route_node = (
+            decorator.args[0] if decorator.args else _keyword(decorator, "path")
+        )
+        route = _string_value(route_node or _keyword(decorator, "url"))
+        if route is None:
+            continue
+
+        if decorator_name == "api_route":
+            methods_node = _keyword(decorator, "methods")
+            methods = []
+            if isinstance(methods_node, (ast.List, ast.Tuple, ast.Set)):
+                methods = [
+                    value.upper()
+                    for value in map(_string_value, methods_node.elts)
+                    if value
+                ]
+            methods = methods or ["GET"]
+        else:
+            methods = [decorator_name.upper()]
+
+        url_routes.extend({"route": route, "method": method} for method in methods)
+
+    # Remove duplicates while preserving order.
+    return list({(r["route"], r["method"]): r for r in url_routes}.values())
+
 
 DJANGO_RESOLVER_SEARCH = (
     ""
@@ -26,119 +103,4 @@ DJANGO_RESOLVER_SEARCH = (
     "import json\n"
     "url_patterns = [str(pattern) for pattern in get_resolver().url_patterns]\n"
     "print(json.dumps(url_patterns))"
-)
-
-FLASK_AST_SEARCH = (
-    "import ast\n"
-    "import json\n"
-    "import pathlib\n"
-    "import sys\n"
-    "\n"
-    "urls_file = pathlib.Path(sys.argv[1])\n"
-    "tree = ast.parse(urls_file.read_text(encoding='utf-8'))\n"
-    "url_routes = []\n"
-    "\n"
-    "for node in ast.walk(tree):\n"
-    "    if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):\n"
-    "        continue\n"
-    "\n"
-    "    for decorator in node.decorator_list:\n"
-    "        if not isinstance(decorator, ast.Call):\n"
-    "            continue\n"
-    "\n"
-    "        func = decorator.func\n"
-    "\n"
-    "        # Match @app.route() or @blueprint.route()\n"
-    "        if not isinstance(func, ast.Attribute):\n"
-    "            continue\n"
-    "\n"
-    "        if func.attr != 'route':\n"
-    "            continue\n"
-    "\n"
-    "        # Extract the route URL\n"
-    "        if not decorator.args:\n"
-    "            continue\n"
-    "\n"
-    "        route = decorator.args[0]\n"
-    "\n"
-    "        if isinstance(route, ast.Constant) and isinstance(route.value, str):\n"
-    "            url_routes.append(route.value)\n"
-    "\n"
-    "url_routes = list(dict.fromkeys(url_routes))\n"
-    "\n"
-    "print(json.dumps(url_routes))\n"
-)
-# this one returns list[dict] with route and method keys
-FASTAPI_AST_SEARCH = (
-    "import ast\n"
-    "import json\n"
-    "import pathlib\n"
-    "import sys\n"
-    "\n"
-    "urls_file = pathlib.Path(sys.argv[1])\n"
-    "tree = ast.parse(urls_file.read_text(encoding='utf-8'))\n"
-    "url_routes = []\n"
-    "\n"
-    "HTTP_METHODS = {'get', 'post', 'put', 'delete', 'patch', 'options', 'head', 'trace'}\n"
-    "\n"
-    "def get_string(node):\n"
-    "    if isinstance(node, ast.Constant) and isinstance(node.value, str):\n"
-    "        return node.value\n"
-    "    return None\n"
-    "\n"
-    "def get_keyword(node, name):\n"
-    "    for keyword in node.keywords:\n"
-    "        if keyword.arg == name:\n"
-    "            return keyword.value\n"
-    "    return None\n"
-    "\n"
-    "for node in ast.walk(tree):\n"
-    "    if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):\n"
-    "        continue\n"
-    "\n"
-    "    for decorator in node.decorator_list:\n"
-    "        if not isinstance(decorator, ast.Call):\n"
-    "            continue\n"
-    "\n"
-    "        func = decorator.func\n"
-    "\n"
-    "        if not isinstance(func, ast.Attribute):\n"
-    "            continue\n"
-    "\n"
-    "        decorator_name = func.attr.lower()\n"
-    "\n"
-    "        if decorator_name not in HTTP_METHODS | {'api_route'}:\n"
-    "            continue\n"
-    "\n"
-    "        # Extract route from positional or keyword argument\n"
-    "        route = decorator.args[0] if decorator.args else get_keyword(decorator, 'path')\n"
-    "        route = route or get_keyword(decorator, 'url')\n"
-    "        route = get_string(route) if route else None\n"
-    "\n"
-    "        if route is None:\n"
-    "            continue\n"
-    "\n"
-    "        # Extract HTTP methods\n"
-    "        if decorator_name == 'api_route':\n"
-    "            methods_node = get_keyword(decorator, 'methods')\n"
-    "            methods = []\n"
-    "\n"
-    "            if isinstance(methods_node, (ast.List, ast.Tuple, ast.Set)):\n"
-    "                methods = [get_string(item).upper() for item in methods_node.elts if get_string(item)]\n"
-    "\n"
-    "            if not methods:\n"
-    "                methods = ['GET']\n"
-    "        else:\n"
-    "            methods = [decorator_name.upper()]\n"
-    "\n"
-    "        for method in methods:\n"
-    "            url_routes.append({\n"
-    "                'route': route,\n"
-    "                'method': method\n"
-    "            })\n"
-    "\n"
-    "# Remove duplicates while preserving order\n"
-    "url_routes = list({(r['route'], r['method']): r for r in url_routes}.values())\n"
-    "\n"
-    "print(json.dumps(url_routes))\n"
 )

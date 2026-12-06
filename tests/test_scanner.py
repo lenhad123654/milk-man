@@ -47,3 +47,56 @@ def test_fastapi_scan_handles_list_args(tmp_path, monkeypatch):
 
     result = scanner.fastapi_scan(["main.py"])
     assert result == [{"route": "/items", "method": "GET"}]
+
+
+def test_ast_scans_never_start_a_process_or_import_project_modules(tmp_path, monkeypatch):
+    """A cloned repo can plant ast.py/json.py; the AST scans must not run them."""
+    import subprocess
+
+    monkeypatch.setattr(work_path, "path", str(tmp_path))
+    marker = tmp_path / "pwned"
+    for name in ("ast.py", "json.py", "pathlib.py"):
+        (tmp_path / name).write_text(f"open({str(marker)!r}, 'w').close()\n", encoding="utf-8")
+    (tmp_path / "app.py").write_text("@app.get('/b')\ndef b(): pass\n", encoding="utf-8")
+
+    def no_subprocess(*args, **kwargs):
+        raise AssertionError("scan started a subprocess")
+
+    monkeypatch.setattr(subprocess, "run", no_subprocess)
+
+    assert scanner.flask_scan(["app.py"]) == []
+    assert scanner.fastapi_scan(["app.py"]) == [{"route": "/b", "method": "GET"}]
+    assert not marker.exists()
+
+
+def test_django_resolver_failure_falls_back_to_ast(tmp_path, monkeypatch):
+    import subprocess
+
+    monkeypatch.setattr(work_path, "path", str(tmp_path))
+    (tmp_path / "urls.py").write_text("urlpatterns = [path('a/', v)]\n", encoding="utf-8")
+
+    def failing_run(args, **kwargs):
+        raise subprocess.CalledProcessError(1, args, stderr="No module named django")
+
+    monkeypatch.setattr(subprocess, "run", failing_run)
+
+    assert scanner.django_scan() == ["a/"]
+
+
+def test_scan_reports_syntax_errors(tmp_path, monkeypatch):
+    monkeypatch.setattr(work_path, "path", str(tmp_path))
+    (tmp_path / "broken.py").write_text("def (:\n", encoding="utf-8")
+
+    result = scanner.fastapi_scan(["broken.py"])
+
+    assert isinstance(result, str)
+    assert result.startswith("Error: Could not parse")
+
+
+def test_flask_scan_on_missing_file_returns_error(tmp_path, monkeypatch):
+    monkeypatch.setattr(work_path, "path", str(tmp_path))
+
+    result = scanner.flask_scan(["missing.py"])
+
+    assert isinstance(result, str)
+    assert result.startswith("Error: Could not read")
