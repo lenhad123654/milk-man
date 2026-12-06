@@ -12,6 +12,11 @@ def test_scan_requests_default_to_django(monkeypatch):
     assert app.execute_request("scan this project") == ("scan", ["django"])
     assert app.execute_request("scan") == ("scan", ["django"])
     assert app.execute_request("/scan django") == ("scan", ["django"])
+    assert app.execute_request("scan --resolve") == ("scan", ["django", "--resolve"])
+    assert app.execute_request("scan this project --resolve") == (
+        "scan",
+        ["django", "--resolve"],
+    )
 
 
 def test_execute_request_handles_windows_paths(monkeypatch):

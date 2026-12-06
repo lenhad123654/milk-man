@@ -90,7 +90,7 @@ milk-man/
 │       ├── discover/           # API discovery & capture layer
 │       │   ├── openapi.py      # OpenAPI 3.0 & 3.1 JSON/YAML specification parser
 │       │   ├── redact.py       # Masks secret-looking keys in captured traffic
-│       │   ├── scanner.py      # Framework URL scanners (Django resolver/AST, Flask, FastAPI)
+│       │   ├── scanner.py      # Framework URL scanners (Django AST/resolver, Flask, FastAPI)
 │       │   ├── scripts.py      # In-process AST route extractors & the Django resolver script
 │       │   └── traffic.py      # Cross-platform FastAPI reverse proxy capturing live HTTP traffic
 │       ├── db/                 # Data persistence & query layer
@@ -121,6 +121,9 @@ milk-man/
 - Always import through it: `from milk_man.db.database import ...`, `from milk_man.discover.scanner import ...`, `from milk_man.sender.sending import ...`. Never add a new top-level package: generic names such as `db` clash with packages in the target project's venv.
 - `pyproject.toml` sets `[tool.uv.build-backend] module-name = "milk_man"`.
 - Virtual environment detection in `work_path.py` and traffic proxy process management in `traffic.py` are cross-platform (supporting Linux, macOS, and Windows).
+
+### Running untrusted projects
+Treat the target project as untrusted. Scans parse source with `ast` in-process and never run it; only `scan django --resolve` runs project code, through the project interpreter with `-I`. Do not add code that imports, executes or starts a subprocess from the project directory without an explicit opt-in.
 
 ---
 

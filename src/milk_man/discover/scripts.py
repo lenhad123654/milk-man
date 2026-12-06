@@ -3,7 +3,7 @@
 The AST functions only parse source text with ast.parse, which never runs
 it, so they are safe on untrusted projects and run in the milk-man process.
 DJANGO_RESOLVER_SEARCH is different: it imports the project's settings and
-URL modules, so it runs project code.
+URL modules, so it runs project code and is only used when asked for.
 """
 
 import ast

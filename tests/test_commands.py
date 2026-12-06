@@ -20,6 +20,18 @@ def test_import_lists_each_operation_with_its_method(write_spec):
     assert result == ["GET /pets/**var**", "DELETE /pets/**var**"]
 
 
+def test_scan_django_runs_resolver_only_with_flag(fake_project, monkeypatch):
+    calls = []
+    monkeypatch.setattr(
+        commands, "django_scan", lambda resolve=False: calls.append(resolve) or []
+    )
+
+    commands.main("scan", ["django"])
+    commands.main("scan", ["django", "--resolve"])
+
+    assert calls == [False, True]
+
+
 def test_inspect_after_scan_django_lists_methodless_routes(fake_project):
     (fake_project / "urls.py").write_text(
         "urlpatterns = [path('api/users/', v), path('health/', v)]\n", encoding="utf-8"

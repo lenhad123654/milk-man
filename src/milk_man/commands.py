@@ -20,7 +20,9 @@ def main(command: str, args: list[str]) -> str | list[str] | dict | None:
     if command == "scan":
         framework = args[0].lower() if args else "django"
         if framework == "django":
-            url_patterns = django_scan()
+            # The resolver imports the project's settings and URL modules, so
+            # it runs project code: only on an explicit --resolve.
+            url_patterns = django_scan(resolve="--resolve" in args[1:])
         elif framework == "flask":
             url_patterns = flask_scan(args[1:] if len(args) > 1 else "")
         elif framework == "fastapi":
@@ -139,6 +141,7 @@ def main(command: str, args: list[str]) -> str | list[str] | dict | None:
                 "\n"
                 "Discovery:\n"
                 "  scan [django|flask|fastapi] Find API routes in the project\n"
+                "  scan django --resolve      Ask Django itself (runs project code)\n"
                 "  import <file>              Import an OpenAPI JSON or YAML file\n"
                 "\n"
                 "Traffic:\n"
@@ -194,9 +197,16 @@ def main(command: str, args: list[str]) -> str | list[str] | dict | None:
         elif topic == "scan":
             return (
                 "Usage: scan [django|flask|fastapi] [file]\n"
+                "       scan django --resolve\n"
                 "\n"
-                "Scans the active project for API routes (Django resolver & AST, "
-                "Flask routes, or FastAPI endpoints) and saves them to endpoints.json."
+                "Scans the active project for API routes (Django urls.py, Flask routes, "
+                "or FastAPI endpoints) and saves them to endpoints.json. Scans only "
+                "parse the source and never run it.\n"
+                "\n"
+                "  --resolve  Ask Django's own URL resolver instead, falling back to "
+                "parsing urls.py. This imports the project's settings and URL "
+                "modules with the project's interpreter, which RUNS PROJECT CODE: "
+                "only use it on projects you trust."
             )
         elif topic in {"import", "openapi"}:
             return (

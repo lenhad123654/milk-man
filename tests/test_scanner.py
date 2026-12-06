@@ -57,6 +57,7 @@ def test_ast_scans_never_start_a_process_or_import_project_modules(tmp_path, mon
     marker = tmp_path / "pwned"
     for name in ("ast.py", "json.py", "pathlib.py"):
         (tmp_path / name).write_text(f"open({str(marker)!r}, 'w').close()\n", encoding="utf-8")
+    (tmp_path / "urls.py").write_text("urlpatterns = [path('a/', v)]\n", encoding="utf-8")
     (tmp_path / "app.py").write_text("@app.get('/b')\ndef b(): pass\n", encoding="utf-8")
 
     def no_subprocess(*args, **kwargs):
@@ -64,6 +65,7 @@ def test_ast_scans_never_start_a_process_or_import_project_modules(tmp_path, mon
 
     monkeypatch.setattr(subprocess, "run", no_subprocess)
 
+    assert scanner.django_scan() == ["a/"]
     assert scanner.flask_scan(["app.py"]) == []
     assert scanner.fastapi_scan(["app.py"]) == [{"route": "/b", "method": "GET"}]
     assert not marker.exists()
@@ -82,7 +84,7 @@ def test_django_resolver_runs_isolated(tmp_path, monkeypatch):
 
     monkeypatch.setattr(subprocess, "run", fake_run)
 
-    assert scanner.django_scan() == ["from-resolver/"]
+    assert scanner.django_scan(resolve=True) == ["from-resolver/"]
     args, cwd = seen[0]
     assert args[1:3] == ["-I", "-c"]
     assert cwd == str(tmp_path)
@@ -99,7 +101,7 @@ def test_django_resolver_failure_falls_back_to_ast(tmp_path, monkeypatch):
 
     monkeypatch.setattr(subprocess, "run", failing_run)
 
-    assert scanner.django_scan() == ["a/"]
+    assert scanner.django_scan(resolve=True) == ["a/"]
 
 
 def test_scan_reports_syntax_errors(tmp_path, monkeypatch):

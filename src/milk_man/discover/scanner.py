@@ -1,9 +1,9 @@
 """Find the routes a project declares in its source code.
 
-The Flask, FastAPI and Django AST scans parse files with ast in this
-process and never run the project's code. The Django resolver still starts
-the project's own interpreter and imports its URL configuration, which runs
-project code.
+The Flask, FastAPI and default Django scans parse files with ast in this
+process and never run the project's code. Only the opt-in Django resolver
+(scan django --resolve) starts the project's own interpreter and imports its
+URL configuration, which runs project code.
 """
 
 import json
@@ -76,9 +76,11 @@ def _django_resolver_routes() -> list[str] | str:
     return url_patterns
 
 
-def django_scan() -> list[str] | str:
-    """Find Django URL patterns using the project's resolver, falling back to AST parsing of urls.py.
+def django_scan(resolve: bool = False) -> list[str] | str:
+    """Find Django URL patterns by AST-parsing urls.py.
 
+    With resolve=True, first asks the project's own Django resolver (which runs
+    project code) and falls back to the AST scan if it fails.
     Returns a list of route strings, or an error string.
     """
     url_file_path = _find_target_file("urls.py")
@@ -88,9 +90,10 @@ def django_scan() -> list[str] | str:
         except IndexError:
             return "Error: No urls.py file found in the project directory."
 
-    resolved = _django_resolver_routes()
-    if isinstance(resolved, list):
-        return resolved
+    if resolve:
+        resolved = _django_resolver_routes()
+        if isinstance(resolved, list):
+            return resolved
 
     return _parse_routes(url_file_path, django_ast_routes)
 

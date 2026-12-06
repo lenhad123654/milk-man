@@ -32,7 +32,9 @@ def execute_request(request: str) -> str | list[str] | dict | None:
     if command == "scan" and (
         not args or args[0].lower() in {"this", "the", "my", "project"}
     ):
-        args = ["django"]
+        args = ["django", *(arg for arg in args if arg.startswith("--"))]
+    elif command == "scan" and args[0].startswith("--"):
+        args = ["django", *args]
 
     return command_main(command, args)
 

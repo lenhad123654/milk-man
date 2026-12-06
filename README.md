@@ -118,6 +118,11 @@ milk-man › scan django
 
 *(You can also scan Flask or FastAPI apps with `scan flask` or `scan fastapi`.)*
 
+Scans parse your source files and never run them. `scan django --resolve` asks
+Django's own URL resolver instead; that imports your settings and URL modules
+with the project's interpreter, so it runs project code. Only use it on
+projects you trust.
+
 #### Step 2: Import an OpenAPI Contract
 Merge your OpenAPI documentation into the endpoint database:
 
@@ -206,7 +211,7 @@ PASSED 'health-get'. Response matched expected result.
 
 | Command | Arguments | Description |
 | :--- | :--- | :--- |
-| **`scan`** | `[django \| flask \| fastapi] [file]` | Discovers routes from project source code (Django resolver/AST, Flask, or FastAPI). |
+| **`scan`** | `[django \| flask \| fastapi] [file]` | Discovers routes by parsing project source code (Django, Flask, or FastAPI). `scan django --resolve` uses Django's resolver, which runs project code. |
 | **`import`** *(or `openapi`)* | `<file>` | Imports OpenAPI 3.0/3.1 JSON or YAML specification and extracts schemas. |
 | **`traffic open`** | `[client_port]` | Starts the reverse proxy on port `12345` and forwards requests to the target port. |
 | **`traffic status`** | — | Displays whether the background traffic proxy is currently listening. |
