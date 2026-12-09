@@ -30,10 +30,7 @@ def main(command: str, args: list[str]) -> str | list[str] | dict | None:
         elif framework == "fastapi":
             url_patterns = fastapi_scan(args[1:] if len(args) > 1 else "")
         else:
-            return (
-                f"Error: Unknown framework: {args[0]}. "
-                "Use django, flask or fastapi."
-            )
+            return f"Error: Unknown framework: {args[0]}. Use django, flask or fastapi."
 
         if isinstance(url_patterns, list) and not url_patterns:
             return []
@@ -93,7 +90,7 @@ def main(command: str, args: list[str]) -> str | list[str] | dict | None:
             return get_all()
         elif args[0].lower() == "details":
             try:
-                details = get_details(args[1])
+                details = get_details([args[1], args[2] if len(args) > 2 else args[1]])
             except IndexError:
                 return "Error: No route provided for 'inspect details'."
             if details is None:
