@@ -309,3 +309,12 @@ def test_request_shape(seed_endpoints, schema, body, expected):
     seed_endpoints([seen_everywhere(body=body, body_schema=schema)])
 
     assert findings() == expected
+
+
+def test_boolean_required_in_a_sloppy_spec_does_not_crash(seed_endpoints):
+    schema = obj({"user": {"type": "object", "required": True}})
+    seed_endpoints(
+        [seen_everywhere(response_status=200, response_body={"user": {}}, response_schema=schema)]
+    )
+
+    assert findings() == []

@@ -282,9 +282,10 @@ def _check_schema(value: Any, schema: Any, path: str) -> list[str]:
 
 def _check_object(value: dict[str, Any], schema: dict[str, Any], path: str) -> list[str]:
     """Check an object's required, documented and undocumented keys."""
+    required = schema.get("required")
     findings = [
         f"{path}.{key}: missing (required)"
-        for key in schema.get("required") or []
+        for key in (required if isinstance(required, list) else [])
         if key not in value
     ]
     properties = schema.get("properties")
