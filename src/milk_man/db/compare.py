@@ -1,118 +1,4 @@
-# This will be the file where the logic for the compare feature will be at
-
-# the idea for this is that in order for endpoints to be accurate and allow them to match up
-
-# the data that is gathered should all be the same so like for example the openapi spec should properly desiscribe and match the data that is gathered from the reverse proxy
-# I was thinking that the main sources of truth for this are the traffic and the openapi because the source only descrives what ther is
-# # and it isnt worth going through loads of source code to find the data
-
-# ---------------------------------------------------------------------------
-# Design decisions from the grilling session (2026-12-14)
-# ---------------------------------------------------------------------------
-#
-# Goal: compare the sources of truth for each (route, method) and flag where
-# they don't match. Read-only analysis of endpoints.json.
-#
-# Fields involved (see AGENTS.md 4.2):
-#   observed   (proxy):  body, response_body, response_status  - latest sample only
-#   documented (spec):   body_schema, response_schema, documented_status - lowest 2xx only
-#   existence:           observed_by {source_code, live_traffic, imported}
-#
-# Facts that shape the design:
-#   - Redacted values are stored as the string "[REDACTED]".
-#   - Query params land in `body` as strings ("?page=2" -> "2").
-#   - `body` mixes JSON payload, query params and form keys.
-#   - `body_schema` is either a real request-body schema or a
-#     {param_name: schema} map built from parameters.
-#
-# Round 1
-#
-# Q1. Does source code take part in the comparison at all?
-#     (a) traffic vs spec only
-#     (b) traffic vs spec for data, plus existence checks across all three
-#     -> (b). Source code is only used for "does this route exist". Leave room
-#        to gather data from the code later on.
-#
-# Q2. Which kinds of inconsistency count?
-#     1. existence  - route/method in one source, missing from another
-#     2. status     - observed response_status != documented_status
-#     3. response shape - response_body doesn't fit response_schema
-#     4. request shape  - body doesn't fit body_schema
-#     -> All four, built in that order.
-#
-# Q3. Who is "right" when they disagree?
-#     -> Nobody. Don't assume either side is wrong; just flag that they
-#        don't match.
-#
-# Q4. Is comparing against a single sample good enough?
-#     (a) yes for v1   (b) change the proxy to keep several samples first
-#     -> (a). Word findings as "the last observed sample ..." so they don't
-#        read as definitive.
-#
-# Q5. Where does the code live?
-#     -> Move it to src/milk_man/db/compare.py and read through
-#        milk_man.db.inspect.get_records(), since get_all() returns display
-#        strings rather than records.
-#
-# Q6. Read-only report or persist the findings?
-#     (a) compute on demand   (b) store a field / compare.json
-#     -> (a). Recomputed each run, never written to endpoints.json.
-#
-# Round 2
-#
-# Q7. What happens when a source has zero records (no spec imported, proxy
-#     never run, never scanned)?
-#     (a) flag everything anyway
-#     (b) skip the checks that need that source and print a note,
-#         e.g. "no imported spec, so spec checks were skipped"
-#     -> (b). Avoids a wall of noise on a fresh project.
-#
-# Q8. A code route with no method (`/users`) vs spec GET and POST /users?
-#     (a) a methodless code route covers any method on that route
-#     (b) flag a method mismatch
-#     -> (a). A methodless code route only means "the route exists in code".
-#
-# Q9. Status comparison, given the spec only keeps the lowest 2xx?
-#     (a) compare only when observed status is 2xx
-#         (e.g. "observed 201, documented 200")
-#     (b) also flag any non-2xx observed status
-#     (c) extend the OpenAPI parser to keep every documented status
-#         (changes the data contract)
-#     -> (a) for v1. Also skip the response-shape check when the observed
-#        status is not 2xx (an error body won't fit the success schema).
-#        Follow-up: (c), the only way to judge non-2xx properly.
-#
-# Q10. How deep does the schema checking go?
-#     -> Hand-rolled checker, no `jsonschema` dependency. Supports type,
-#        properties, required, items, enum; recurses into nested objects;
-#        reports oneOf/anyOf/allOf as "not checked". Messages like
-#        "response.user.id: expected integer, got string".
-#        Strictness: flag missing required keys, flag extra keys not in
-#        `properties`, ignore missing optional keys, never type-check
-#        "[REDACTED]" values.
-#
-# Q11. How does the request check handle the mixed `body`?
-#     (a) real body schema: validate normally; parameter map: compare key
-#         names only, no type checks
-#     (b) coerce strings to the declared type ("2" -> 2) before checking
-#     -> (a). Coercion breeds false positives and negatives.
-#
-# Q12. What does the command look like?
-#     -> `compare` checks every endpoint, `compare <route>` checks one.
-#        Returns list[str], grouped per endpoint:
-#
-#            GET /users/**var**
-#              status: observed 201, documented 200
-#              response.email: missing (required)
-#            POST /orders
-#              exists in traffic, not in spec
-#
-#        Clean run prints "No inconsistencies found". Add it to `help`.
-#        No filters (e.g. `--only status`) in v1; add once real output
-#        shows how noisy it is.
-
 from typing import Any
-
 from milk_man.db.inspect import get_records
 from milk_man.db.merge import deduplicate_endpoints, same_route
 from milk_man.db.model import Endpoint, method_key, route_key
@@ -264,7 +150,11 @@ def _check_schema(value: Any, schema: Any, path: str) -> list[str]:
     expected = schema.get("type")
     types = expected if isinstance(expected, list) else [expected] if expected else []
     actual = _json_type(value)
-    if types and actual not in types and not (actual == "integer" and "number" in types):
+    if (
+        types
+        and actual not in types
+        and not (actual == "integer" and "number" in types)
+    ):
         return [f"{path}: expected {' or '.join(types)}, got {actual}"]
 
     options = schema.get("enum")
@@ -284,7 +174,9 @@ def _check_schema(value: Any, schema: Any, path: str) -> list[str]:
     return []
 
 
-def _check_object(value: dict[str, Any], schema: dict[str, Any], path: str) -> list[str]:
+def _check_object(
+    value: dict[str, Any], schema: dict[str, Any], path: str
+) -> list[str]:
     """Check an object's required, documented and undocumented keys."""
     required = schema.get("required")
     findings = [
