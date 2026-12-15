@@ -60,7 +60,7 @@ milk-man › exit
 | `import <file>` | Imports an OpenAPI 3.0/3.1 JSON or YAML file. |
 | `traffic open [port]` | Starts the proxy on `127.0.0.1:12345`, forwarding to `127.0.0.1:<port>` (default 8000). |
 | `traffic status` / `traffic close` | Shows or stops the proxy. |
-| `inspect` / `inspect details <route>` | Lists the stored endpoints, or shows one stored record. |
+| `inspect` / `inspect details <route> [method]` | Lists the stored endpoints, or shows one stored record. |
 | `compare [route]` | Shows where the code, the observed traffic and the spec disagree, for every endpoint or one route. |
 | `test make` | Writes `milk-man/tester.json` from the stored endpoints. |
 | `test` / `test <name>` | Runs every test in `tester.json`, or one of them. |

@@ -89,3 +89,25 @@ def test_compare_unknown_route_returns_error(fake_project):
 def test_compare_is_documented_in_help():
     assert "compare [route]" in commands.main("help", [])
     assert commands.main("help", ["compare"]).startswith("Usage: compare [route]")
+
+
+@pytest.mark.parametrize(
+    ("args", "method"),
+    [
+        (["/users/{id}", "PUT"], "PUT"),
+        (["users/**var**/", "put"], "PUT"),
+        (["/users/{id}"], "GET"),
+    ],
+)
+def test_inspect_details_takes_a_route_and_optional_method(seed_endpoints, args, method):
+    seed_endpoints([new_endpoint("/users/{id}", m, imported=True) for m in ("GET", "PUT")])
+
+    assert commands.main("inspect", ["details", *args])["method"] == method
+
+
+def test_inspect_details_unknown_method_returns_error(seed_endpoints):
+    seed_endpoints([new_endpoint("/users", "GET", imported=True)])
+
+    result = commands.main("inspect", ["details", "/users", "DELETE"])
+
+    assert result == "Error: No endpoint found for route '/users'."

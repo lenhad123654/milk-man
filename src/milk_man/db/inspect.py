@@ -1,7 +1,8 @@
 import json
 
 from milk_man import work_path
-from milk_man.db.model import Endpoint, route_key
+from milk_man.db.merge import same_route
+from milk_man.db.model import Endpoint, method_key
 
 # /inspect command logic
 
@@ -27,15 +28,12 @@ def get_all() -> list[str]:
     ]
 
 
-def get_details(args: list) -> dict | None:
-    """Return the details of a specific endpoint, or None if not found."""
-    endpoints_file = work_path.endpoints_file()
-    if not endpoints_file.exists():
-        return None
+def get_details(route: str, method: str | None = None) -> Endpoint | None:
+    """Return the stored endpoint for a route, or None if not found.
 
-    with endpoints_file.open("r", encoding="utf-8") as file:
-        data = json.load(file)
-        for endpoint in data:
-            if endpoint.get("route") == args[0] and endpoint.get("method") == args[1]:
-                return endpoint
+    Without a method, the route's first endpoint by method name is returned.
+    """
+    for endpoint in same_route(get_records(), route):
+        if method is None or method_key(endpoint.get("method")) == method_key(method):
+            return endpoint
     return None

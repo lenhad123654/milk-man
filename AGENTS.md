@@ -195,7 +195,7 @@ Do **not** implement custom ad-hoc JSON file writing routines in new modules. In
 - Use `milk_man.db.database.save_source_endpoints(pairs)` (or the `save_endpoints_to_file(routes, method=None)` wrapper) for routes found in source code.
 - Use `milk_man.db.database.save_imported_endpoints(endpoints)` for spec imports.
 - Use `milk_man.db.database.update_endpoint(route, **updates)` for updating endpoint details (such as observed traffic, response status, payloads).
-- Use `milk_man.db.inspect.get_records()` for full records, or `get_all()` / `get_details([route, method])` for display.
+- Use `milk_man.db.inspect.get_records()` for full records, or `get_all()` / `get_details(route, method=None)` for display.
 
 ---
 

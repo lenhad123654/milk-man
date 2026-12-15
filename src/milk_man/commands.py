@@ -91,7 +91,7 @@ def main(command: str, args: list[str]) -> str | list[str] | dict | None:
             return get_all()
         elif args[0].lower() == "details":
             try:
-                details = get_details([args[1], args[2] if len(args) > 2 else args[1]])
+                details = get_details(args[1], args[2] if len(args) > 2 else None)
             except IndexError:
                 return "Error: No route provided for 'inspect details'."
             if details is None:
@@ -159,7 +159,7 @@ def main(command: str, args: list[str]) -> str | list[str] | dict | None:
                 "\n"
                 "Inspection:\n"
                 "  inspect                    List all discovered endpoints\n"
-                "  inspect details <route>   Show details for one endpoint\n"
+                "  inspect details <route> [method]  Show details for one endpoint\n"
                 "  compare [route]            Show where code, traffic and spec disagree\n"
                 "\n"
                 "Testing:\n"
@@ -192,10 +192,10 @@ def main(command: str, args: list[str]) -> str | list[str] | dict | None:
             )
         elif topic == "inspect":
             return (
-                "Usage: inspect [all|details <route>]\n"
+                "Usage: inspect [all|details <route> [method]]\n"
                 "\n"
-                "  inspect                    List all discovered endpoints.\n"
-                "  inspect details <route>   Show one endpoint's stored details."
+                "  inspect                           List all discovered endpoints.\n"
+                "  inspect details <route> [method]  Show one endpoint's stored details."
             )
         elif topic == "compare":
             return (
