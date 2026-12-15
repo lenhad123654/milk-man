@@ -94,6 +94,7 @@ milk-man/
 │       │   ├── scripts.py      # In-process AST route extractors & the Django resolver script
 │       │   └── traffic.py      # Cross-platform FastAPI reverse proxy capturing live HTTP traffic
 │       ├── db/                 # Data persistence & query layer
+│       │   ├── compare.py      # Read-only report of where code, traffic and spec disagree
 │       │   ├── database.py     # endpoints.json locked, atomic read/write & public save/update API
 │       │   ├── merge.py        # Merge, lookup & deduplication rules
 │       │   ├── model.py        # Endpoint factory & route/method normalization
@@ -104,6 +105,7 @@ milk-man/
     ├── conftest.py             # Shared fixtures (fake_project, seed_endpoints)
     ├── test_app.py
     ├── test_commands.py
+    ├── test_compare.py
     ├── test_config.py
     ├── test_database.py
     ├── test_db_helpers.py
@@ -193,7 +195,7 @@ Do **not** implement custom ad-hoc JSON file writing routines in new modules. In
 - Use `milk_man.db.database.save_source_endpoints(pairs)` (or the `save_endpoints_to_file(routes, method=None)` wrapper) for routes found in source code.
 - Use `milk_man.db.database.save_imported_endpoints(endpoints)` for spec imports.
 - Use `milk_man.db.database.update_endpoint(route, **updates)` for updating endpoint details (such as observed traffic, response status, payloads).
-- Use `milk_man.db.inspect.get_all()` or `milk_man.db.inspect.get_details(route)` for read operations.
+- Use `milk_man.db.inspect.get_records()` for full records, or `get_all()` / `get_details([route, method])` for display.
 
 ---
 

@@ -47,6 +47,7 @@ milk-man › import openapi.yaml
 milk-man › traffic open 8000
 milk-man › inspect
 milk-man › inspect details /api/users
+milk-man › compare
 milk-man › test make
 milk-man › test
 milk-man › exit
@@ -60,6 +61,7 @@ milk-man › exit
 | `traffic open [port]` | Starts the proxy on `127.0.0.1:12345`, forwarding to `127.0.0.1:<port>` (default 8000). |
 | `traffic status` / `traffic close` | Shows or stops the proxy. |
 | `inspect` / `inspect details <route>` | Lists the stored endpoints, or shows one stored record. |
+| `compare [route]` | Shows where the code, the observed traffic and the spec disagree, for every endpoint or one route. |
 | `test make` | Writes `milk-man/tester.json` from the stored endpoints. |
 | `test` / `test <name>` | Runs every test in `tester.json`, or one of them. |
 | `file clean` | Removes routes under `/static/` and `/media/`. |
