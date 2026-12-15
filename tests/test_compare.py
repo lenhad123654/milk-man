@@ -3,6 +3,7 @@
 import pytest
 
 from milk_man.db.compare import compare_endpoints
+from milk_man.db.database import save_imported_endpoints, update_endpoint
 from milk_man.db.model import new_endpoint
 
 CLEAN = ["No inconsistencies found"]
@@ -86,4 +87,16 @@ def test_methodless_code_route_seen_nowhere_else_is_flagged(seed_endpoints):
     assert compare_endpoints() == [
         "ANY /legacy",
         "  exists in code, not in traffic or spec",
+    ]
+
+
+def test_undocumented_method_on_a_documented_route_is_flagged(fake_project):
+    save_imported_endpoints([new_endpoint("/orders", "GET", imported=True)])
+    for method in ("GET", "POST"):
+        update_endpoint("/orders", method=method, observed_by={"live_traffic": True})
+
+    assert compare_endpoints() == [
+        "Note: no source scan, so code checks were skipped",
+        "POST /orders",
+        "  exists in traffic, not in spec",
     ]

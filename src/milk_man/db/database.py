@@ -303,9 +303,6 @@ def update_endpoint(route: str, **updates: Any) -> Endpoint | None:
                     e.get("observed_by", {}).get("source_code", False)
                     for e in candidates
                 ),
-                imported=any(
-                    e.get("observed_by", {}).get("imported", False) for e in candidates
-                ),
             )
             endpoints.append(endpoint)
 
