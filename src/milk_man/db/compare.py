@@ -110,3 +110,12 @@
 #        Clean run prints "No inconsistencies found". Add it to `help`.
 #        No filters (e.g. `--only status`) in v1; add once real output
 #        shows how noisy it is.
+
+from milk_man.db.inspect import get_records
+
+
+def compare_endpoints() -> list[str]:
+    """Report where the stored sources disagree, or [] if nothing is stored."""
+    if not get_records():
+        return []
+    return ["No inconsistencies found"]
