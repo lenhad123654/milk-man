@@ -1,5 +1,6 @@
 from milk_man import work_path
 from milk_man.config import get_client_port, set_client_port
+from milk_man.db.compare import compare_endpoints
 from milk_man.db.database import (
     clean_endpoints,
     save_endpoints_to_file,
@@ -96,6 +97,14 @@ def main(command: str, args: list[str]) -> str | list[str] | dict | None:
             if details is None:
                 return f"Error: No endpoint found for route '{args[1]}'."
             return details
+
+    elif command == "compare":
+        if not args:
+            return compare_endpoints()
+        return (
+            compare_endpoints(args[0])
+            or f"Error: No endpoint found for route '{args[0]}'."
+        )
 
     elif command == "path":
         if not args:

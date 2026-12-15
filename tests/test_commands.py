@@ -3,6 +3,7 @@
 import pytest
 
 from milk_man import commands
+from milk_man.db.model import new_endpoint
 
 
 def test_import_lists_each_operation_with_its_method(write_spec):
@@ -58,3 +59,28 @@ def test_scan_django_error_is_not_double_prefixed(fake_project):
     result = commands.main("scan", ["django"])
 
     assert result == "Error: No urls.py file found in the project directory."
+
+
+def test_compare_reports_every_endpoint_or_one_route(seed_endpoints):
+    seed_endpoints(
+        [
+            new_endpoint("/orders", "POST", live_traffic=True),
+            new_endpoint("/users", "GET", imported=True),
+        ]
+    )
+    note = "Note: no source scan, so code checks were skipped"
+    orders = ["POST /orders", "  exists in traffic, not in spec"]
+    users = ["GET /users", "  exists in spec, not in traffic"]
+
+    assert commands.main("compare", []) == [note, *orders, *users]
+    assert commands.main("compare", ["/users"]) == [note, *users]
+
+
+def test_compare_with_nothing_stored_returns_empty_list(fake_project):
+    assert commands.main("compare", []) == []
+
+
+def test_compare_unknown_route_returns_error(fake_project):
+    result = commands.main("compare", ["/nope"])
+
+    assert result == "Error: No endpoint found for route '/nope'."
