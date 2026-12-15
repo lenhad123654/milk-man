@@ -141,13 +141,18 @@ def compare_endpoints() -> list[str]:
         return [*notes, "Nothing to compare: only one source has endpoints"]
 
     report: list[str] = []
+    used_sample = False
     for record in records:
-        findings = _check_existence(record, active)
+        sample_findings = _check_sample(record)
+        used_sample = used_sample or bool(sample_findings)
+        findings = _check_existence(record, active) + sample_findings
         if findings:
             method = method_key(record.get("method")) or "ANY"
             report.append(f"{method} {route_key(record.get('route') or '')}")
             report.extend(f"  {finding}" for finding in findings)
 
+    if used_sample:
+        report.append("Note: traffic is judged by the last observed sample only")
     return notes + (report or ["No inconsistencies found"])
 
 
@@ -163,3 +168,24 @@ def _check_existence(record: Endpoint, active: list[str]) -> list[str]:
     if not present or not missing:
         return []
     return [f"exists in {' and '.join(present)}, not in {' or '.join(missing)}"]
+
+
+def _check_sample(record: Endpoint) -> list[str]:
+    """Flag where the last observed sample does not match the spec."""
+    if not (_seen_in(record, "live_traffic") and _seen_in(record, "imported")):
+        return []
+    return _check_status(record)
+
+
+def _is_success(status: int | None) -> bool:
+    """Return True for a 2xx status, the only kind the spec record documents."""
+    return status is not None and 200 <= status < 300
+
+
+def _check_status(record: Endpoint) -> list[str]:
+    """Flag an observed 2xx status that differs from the documented one."""
+    observed = record.get("response_status")
+    documented = record.get("documented_status")
+    if not _is_success(observed) or documented is None or observed == documented:
+        return []
+    return [f"status: observed {observed}, documented {documented}"]

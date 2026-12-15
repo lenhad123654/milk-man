@@ -7,6 +7,23 @@ from milk_man.db.database import save_imported_endpoints, update_endpoint
 from milk_man.db.model import new_endpoint
 
 CLEAN = ["No inconsistencies found"]
+SAMPLE_NOTE = "Note: traffic is judged by the last observed sample only"
+
+
+def seen_everywhere(**fields):
+    """A GET /users record that exists in all three sources."""
+    return new_endpoint(
+        "/users", "GET", source_code=True, live_traffic=True, imported=True, **fields
+    )
+
+
+def findings():
+    """The finding lines reported for a lone GET /users record."""
+    report = compare_endpoints()
+    if report == CLEAN:
+        return []
+    assert (report[0], report[-1]) == ("GET /users", SAMPLE_NOTE)
+    return [line.strip() for line in report[1:-1]]
 
 
 def test_nothing_stored_returns_empty_list(fake_project):
@@ -100,3 +117,22 @@ def test_undocumented_method_on_a_documented_route_is_flagged(fake_project):
         "POST /orders",
         "  exists in traffic, not in spec",
     ]
+
+
+@pytest.mark.parametrize(
+    ("observed", "documented", "expected"),
+    [
+        (200, 200, []),
+        (201, 200, ["status: observed 201, documented 200"]),
+        (404, 200, []),  # the spec only keeps its lowest 2xx, so others can't be judged
+        (302, 200, []),
+        (200, None, []),
+        (None, 200, []),
+    ],
+)
+def test_status_is_compared_only_when_observed_is_2xx(
+    seed_endpoints, observed, documented, expected
+):
+    seed_endpoints([seen_everywhere(response_status=observed, documented_status=documented)])
+
+    assert findings() == expected
