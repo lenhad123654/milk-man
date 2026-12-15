@@ -61,3 +61,29 @@ def test_single_source_is_not_reported_as_clean(seed_endpoints):
         "Note: no imported spec, so spec checks were skipped",
         "Nothing to compare: only one source has endpoints",
     ]
+
+
+def test_methodless_code_route_covers_every_method(seed_endpoints):
+    seed_endpoints(
+        [
+            new_endpoint("/users", None, source_code=True),
+            new_endpoint("/users", "GET", live_traffic=True, imported=True),
+            new_endpoint("/users", "POST", live_traffic=True, imported=True),
+        ]
+    )
+
+    assert compare_endpoints() == CLEAN
+
+
+def test_methodless_code_route_seen_nowhere_else_is_flagged(seed_endpoints):
+    seed_endpoints(
+        [
+            new_endpoint("/legacy", None, source_code=True),
+            new_endpoint("/users", "GET", source_code=True, live_traffic=True, imported=True),
+        ]
+    )
+
+    assert compare_endpoints() == [
+        "ANY /legacy",
+        "  exists in code, not in traffic or spec",
+    ]

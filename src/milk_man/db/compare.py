@@ -112,6 +112,7 @@
 #        shows how noisy it is.
 
 from milk_man.db.inspect import get_records
+from milk_man.db.merge import deduplicate_endpoints
 from milk_man.db.model import Endpoint, method_key, route_key
 
 # observed_by flag -> the name used in findings.
@@ -125,7 +126,8 @@ _MISSING_SOURCES = {
 
 def compare_endpoints() -> list[str]:
     """Report where the stored sources disagree, or [] if nothing is stored."""
-    records = get_records()
+    # Folds a methodless code route into every method stored for that route.
+    records = deduplicate_endpoints(get_records())
     if not records:
         return []
 
