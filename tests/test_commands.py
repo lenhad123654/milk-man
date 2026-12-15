@@ -84,3 +84,8 @@ def test_compare_unknown_route_returns_error(fake_project):
     result = commands.main("compare", ["/nope"])
 
     assert result == "Error: No endpoint found for route '/nope'."
+
+
+def test_compare_is_documented_in_help():
+    assert "compare [route]" in commands.main("help", [])
+    assert commands.main("help", ["compare"]).startswith("Usage: compare [route]")

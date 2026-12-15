@@ -160,6 +160,7 @@ def main(command: str, args: list[str]) -> str | list[str] | dict | None:
                 "Inspection:\n"
                 "  inspect                    List all discovered endpoints\n"
                 "  inspect details <route>   Show details for one endpoint\n"
+                "  compare [route]            Show where code, traffic and spec disagree\n"
                 "\n"
                 "Testing:\n"
                 "  test                       Run every test in tester.json\n"
@@ -195,6 +196,18 @@ def main(command: str, args: list[str]) -> str | list[str] | dict | None:
                 "\n"
                 "  inspect                    List all discovered endpoints.\n"
                 "  inspect details <route>   Show one endpoint's stored details."
+            )
+        elif topic == "compare":
+            return (
+                "Usage: compare [route]\n"
+                "\n"
+                "  compare          Check every stored endpoint.\n"
+                "  compare <route>  Check one route.\n"
+                "\n"
+                "Shows endpoints missing from the code, traffic or spec, and "
+                "statuses, requests and responses that do not match the spec. "
+                "It does not say which side is wrong. Only the last observed "
+                "sample is checked, and nothing is saved."
             )
         elif topic == "set":
             return (
