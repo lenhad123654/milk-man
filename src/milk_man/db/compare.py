@@ -116,6 +116,11 @@ from milk_man.db.model import Endpoint, method_key, route_key
 
 # observed_by flag -> the name used in findings.
 _SOURCES = {"source_code": "code", "live_traffic": "traffic", "imported": "spec"}
+_MISSING_SOURCES = {
+    "source_code": "no source scan",
+    "live_traffic": "no captured traffic",
+    "imported": "no imported spec",
+}
 
 
 def compare_endpoints() -> list[str]:
@@ -124,15 +129,24 @@ def compare_endpoints() -> list[str]:
     if not records:
         return []
 
+    active = [s for s in _SOURCES if any(_seen_in(r, s) for r in records)]
+    notes = [
+        f"Note: {reason}, so {_SOURCES[source]} checks were skipped"
+        for source, reason in _MISSING_SOURCES.items()
+        if source not in active
+    ]
+    if len(active) < 2:
+        return [*notes, "Nothing to compare: only one source has endpoints"]
+
     report: list[str] = []
     for record in records:
-        findings = _check_existence(record)
+        findings = _check_existence(record, active)
         if findings:
             method = method_key(record.get("method")) or "ANY"
             report.append(f"{method} {route_key(record.get('route') or '')}")
             report.extend(f"  {finding}" for finding in findings)
 
-    return report or ["No inconsistencies found"]
+    return notes + (report or ["No inconsistencies found"])
 
 
 def _seen_in(record: Endpoint, source: str) -> bool:
@@ -140,10 +154,10 @@ def _seen_in(record: Endpoint, source: str) -> bool:
     return bool(record.get("observed_by", {}).get(source))
 
 
-def _check_existence(record: Endpoint) -> list[str]:
-    """Flag a record that some sources have and others lack."""
-    present = [name for source, name in _SOURCES.items() if _seen_in(record, source)]
-    missing = [name for name in _SOURCES.values() if name not in present]
+def _check_existence(record: Endpoint, active: list[str]) -> list[str]:
+    """Flag a record that some of the active sources have and others lack."""
+    present = [_SOURCES[s] for s in active if _seen_in(record, s)]
+    missing = [_SOURCES[s] for s in active if not _seen_in(record, s)]
     if not present or not missing:
         return []
     return [f"exists in {' and '.join(present)}, not in {' or '.join(missing)}"]
