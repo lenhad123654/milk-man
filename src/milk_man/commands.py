@@ -148,54 +148,60 @@ def main(command: str, args: list[str]) -> str | list[str] | dict | None:
                 "Milk-Man command reference\n"
                 "\n"
                 "Discovery:\n"
-                "  scan [django|flask|fastapi] Find API routes in the project\n"
-                "  scan django --resolve      Ask Django itself (runs project code)\n"
-                "  import <file>              Import an OpenAPI JSON or YAML file\n"
+                "  scan [django|flask|fastapi] [file]  Find API routes in the source code\n"
+                "  scan django --resolve               Ask Django itself (runs project code)\n"
+                "  import <file>                       Import an OpenAPI JSON or YAML file\n"
                 "\n"
                 "Traffic:\n"
-                "  traffic open [port]        Start the traffic proxy\n"
-                "  traffic status             Show the proxy status\n"
-                "  traffic close              Stop the traffic proxy\n"
+                "  traffic open [port]                 Start the traffic proxy\n"
+                "  traffic status                      Show the proxy status\n"
+                "  traffic close                       Stop the traffic proxy\n"
                 "\n"
                 "Inspection:\n"
-                "  inspect                    List all discovered endpoints\n"
-                "  inspect details <route> [method]  Show details for one endpoint\n"
-                "  compare [route]            Show where code, traffic and spec disagree\n"
+                "  inspect                             List all discovered endpoints\n"
+                "  inspect details <route> [method]    Show details for one endpoint\n"
+                "  compare [route]                     Show where code, traffic and spec disagree\n"
                 "\n"
                 "Testing:\n"
-                "  test                       Run every test in tester.json\n"
-                "  test <name>                Run one named test\n"
-                "  test make                  Create tester.json templates\n"
+                "  test                                Run every test in tester.json\n"
+                "  test <name>                         Run one named test\n"
+                "  test make                           Create tester.json templates\n"
                 "\n"
                 "File management:\n"
-                "  file clean                 Remove static and media routes\n"
+                "  file clean                          Remove static and media routes\n"
                 "\n"
                 "Configuration:\n"
-                "  path                       Show the active project path\n"
-                "  path <directory>           Change the active project path\n"
-                "  set port <port>            Set the target API port\n"
+                "  path                                Show the active project path\n"
+                "  path <directory>                    Change the active project path\n"
+                "  set port <port>                     Set the target API port\n"
                 "\n"
                 "Other:\n"
-                "  help [command]             Show this help or command details\n"
-                "  exit                       Quit Milk-Man\n"
+                "  help [command]                      Show this help or command details\n"
+                "  exit                                Quit Milk-Man\n"
                 "\n"
                 "Run 'help <command>' for more information."
             )
         topic = args[0].lower()
         if topic == "traffic":
             return (
-                "Usage: traffic <open|status|close> [client_port]\n"
+                "Usage: traffic <open [port]|status|close>\n"
                 "\n"
                 "  traffic open [port]  Start the proxy and forward requests to port.\n"
                 "  traffic status       Show whether the proxy is running.\n"
-                "  traffic close        Stop the proxy."
+                "  traffic close        Stop the proxy.\n"
+                "\n"
+                "Without a port, requests go to the one from 'set port' (8000 by "
+                "default). Send your requests to the proxy, at 127.0.0.1:12345 "
+                "unless MILK_MAN_PROXY_PORT is set, to have them recorded."
             )
         elif topic == "inspect":
             return (
                 "Usage: inspect [all|details <route> [method]]\n"
                 "\n"
                 "  inspect                           List all discovered endpoints.\n"
-                "  inspect details <route> [method]  Show one endpoint's stored details."
+                "  inspect details <route> [method]  Show one endpoint's stored details.\n"
+                "\n"
+                "Without a method, the route's first method alphabetically is shown."
             )
         elif topic == "compare":
             return (
@@ -213,17 +219,22 @@ def main(command: str, args: list[str]) -> str | list[str] | dict | None:
             return (
                 "Usage: set port <port>\n"
                 "\n"
-                "Changes the port used as the target for the traffic proxy."
+                "Sets the port your API runs on (8000 by default). 'traffic open' "
+                "forwards to it and 'test make' uses it in URLs. A proxy that is "
+                "already running keeps its old port until it is reopened."
             )
-        elif topic == "scan":
+        elif topic in {"scan", "discover"}:
             return (
-                "Usage: scan [django|flask|fastapi] [file]\n"
-                "       scan django --resolve\n"
+                "Usage: scan [django] [--resolve]\n"
+                "       scan <flask|fastapi> [file]\n"
                 "\n"
                 "Scans the active project for API routes (Django urls.py, Flask routes, "
                 "or FastAPI endpoints) and saves them to endpoints.json. Scans only "
-                "parse the source and never run it.\n"
+                "parse the source and never run it. 'discover' is an alias for "
+                "'scan'.\n"
                 "\n"
+                "  file       The one Python file to read for Flask or FastAPI. Without "
+                "it, Milk-Man picks a file itself, so name it if routes are missing.\n"
                 "  --resolve  Ask Django's own URL resolver instead, falling back to "
                 "parsing urls.py. This imports the project's settings and URL "
                 "modules with the project's interpreter, which RUNS PROJECT CODE: "
@@ -233,7 +244,7 @@ def main(command: str, args: list[str]) -> str | list[str] | dict | None:
             return (
                 "Usage: import <file>\n"
                 "\n"
-                "Imports an OpenAPI 3 JSON or YAML specification. "
+                "Imports an OpenAPI 3.0 or 3.1 JSON or YAML specification. "
                 "'openapi' is an alias for 'import'."
             )
         elif topic == "test":
@@ -242,7 +253,8 @@ def main(command: str, args: list[str]) -> str | list[str] | dict | None:
                 "\n"
                 "  test          Run every test in milk-man/tester.json.\n"
                 "  test <name>   Run one named test.\n"
-                "  test make     Create tester.json templates from endpoints.json.\n"
+                "  test make     Create tester.json templates from endpoints.json,\n"
+                "                replacing any existing file.\n"
                 "\n"
                 "See TESTER.md for the tester.json format."
             )
@@ -259,6 +271,19 @@ def main(command: str, args: list[str]) -> str | list[str] | dict | None:
                 "\n"
                 "With no directory, shows the active project path. "
                 "Otherwise changes the active project path."
+            )
+        elif topic == "help":
+            return (
+                "Usage: help [command]\n"
+                "\n"
+                "With no command, lists every command. "
+                "Otherwise shows details for that command."
+            )
+        elif topic in {"exit", "quit"}:
+            return (
+                "Usage: exit\n"
+                "\n"
+                "Quits Milk-Man. 'quit' is an alias for 'exit'."
             )
         return f"Error: Unknown help topic: {args[0]}"
     else:

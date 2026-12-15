@@ -111,3 +111,21 @@ def test_inspect_details_unknown_method_returns_error(seed_endpoints):
     result = commands.main("inspect", ["details", "/users", "DELETE"])
 
     assert result == "Error: No endpoint found for route '/users'."
+
+
+@pytest.mark.parametrize(
+    "topic",
+    ["scan", "import", "traffic", "inspect", "compare", "test", "file", "path", "set", "help", "exit"],
+)
+def test_every_command_is_listed_and_has_its_own_help(topic):
+    overview = commands.main("help", [])
+
+    assert f"\n  {topic}" in overview
+    assert commands.main("help", [topic]).startswith(f"Usage: {topic}")
+
+
+@pytest.mark.parametrize(
+    ("alias", "topic"), [("openapi", "import"), ("discover", "scan"), ("quit", "exit")]
+)
+def test_help_accepts_command_aliases(alias, topic):
+    assert commands.main("help", [alias]) == commands.main("help", [topic])
