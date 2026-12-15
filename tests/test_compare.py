@@ -318,3 +318,25 @@ def test_boolean_required_in_a_sloppy_spec_does_not_crash(seed_endpoints):
     )
 
     assert findings() == []
+
+
+@pytest.mark.parametrize("route", ["/users/{id}", "users/**var**/"])
+def test_one_route_can_be_compared(seed_endpoints, route):
+    seed_endpoints(
+        [
+            new_endpoint("/orders", "POST", live_traffic=True),
+            new_endpoint("/users/{id}", "GET", imported=True),
+        ]
+    )
+
+    assert compare_endpoints(route) == [
+        "Note: no source scan, so code checks were skipped",
+        "GET /users/**var**",
+        "  exists in spec, not in traffic",
+    ]
+
+
+def test_unknown_route_returns_empty_list(seed_endpoints):
+    seed_endpoints([seen_everywhere()])
+
+    assert compare_endpoints("/nope") == []

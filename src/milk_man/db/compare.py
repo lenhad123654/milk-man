@@ -114,7 +114,7 @@
 from typing import Any
 
 from milk_man.db.inspect import get_records
-from milk_man.db.merge import deduplicate_endpoints
+from milk_man.db.merge import deduplicate_endpoints, same_route
 from milk_man.db.model import Endpoint, method_key, route_key
 from milk_man.discover.redact import REDACTED
 
@@ -128,11 +128,15 @@ _MISSING_SOURCES = {
 _COMBINED_SCHEMAS = ("oneOf", "anyOf", "allOf")
 
 
-def compare_endpoints() -> list[str]:
-    """Report where the stored sources disagree, or [] if nothing is stored."""
+def compare_endpoints(route: str | None = None) -> list[str]:
+    """Report where the stored sources disagree, for one route or all of them.
+
+    Returns [] if there is nothing stored to compare.
+    """
     # Folds a methodless code route into every method stored for that route.
     records = deduplicate_endpoints(get_records())
-    if not records:
+    selected = records if route is None else same_route(records, route)
+    if not selected:
         return []
 
     active = [s for s in _SOURCES if any(_seen_in(r, s) for r in records)]
@@ -146,7 +150,7 @@ def compare_endpoints() -> list[str]:
 
     report: list[str] = []
     used_sample = False
-    for record in records:
+    for record in selected:
         sample_findings = _check_sample(record)
         used_sample = used_sample or bool(sample_findings)
         findings = _check_existence(record, active) + sample_findings
