@@ -112,10 +112,38 @@
 #        shows how noisy it is.
 
 from milk_man.db.inspect import get_records
+from milk_man.db.model import Endpoint, method_key, route_key
+
+# observed_by flag -> the name used in findings.
+_SOURCES = {"source_code": "code", "live_traffic": "traffic", "imported": "spec"}
 
 
 def compare_endpoints() -> list[str]:
     """Report where the stored sources disagree, or [] if nothing is stored."""
-    if not get_records():
+    records = get_records()
+    if not records:
         return []
-    return ["No inconsistencies found"]
+
+    report: list[str] = []
+    for record in records:
+        findings = _check_existence(record)
+        if findings:
+            method = method_key(record.get("method")) or "ANY"
+            report.append(f"{method} {route_key(record.get('route') or '')}")
+            report.extend(f"  {finding}" for finding in findings)
+
+    return report or ["No inconsistencies found"]
+
+
+def _seen_in(record: Endpoint, source: str) -> bool:
+    """Return True if the record was observed by the source."""
+    return bool(record.get("observed_by", {}).get(source))
+
+
+def _check_existence(record: Endpoint) -> list[str]:
+    """Flag a record that some sources have and others lack."""
+    present = [name for source, name in _SOURCES.items() if _seen_in(record, source)]
+    missing = [name for name in _SOURCES.values() if name not in present]
+    if not present or not missing:
+        return []
+    return [f"exists in {' and '.join(present)}, not in {' or '.join(missing)}"]
