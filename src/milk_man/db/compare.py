@@ -178,7 +178,7 @@ def _check_sample(record: Endpoint) -> list[str]:
     """Flag where the last observed sample does not match the spec."""
     if not (_seen_in(record, "live_traffic") and _seen_in(record, "imported")):
         return []
-    return _check_status(record) + _check_response(record)
+    return _check_status(record) + _check_response(record) + _check_request(record)
 
 
 def _is_success(status: int | None) -> bool:
@@ -203,6 +203,37 @@ def _check_response(record: Endpoint) -> list[str]:
     if body is None or not schema or not _is_success(record.get("response_status")):
         return []
     return _check_schema(_unwrap(body, schema), schema, "response")
+
+
+def _check_request(record: Endpoint) -> list[str]:
+    """Flag a captured request that does not fit the documented one.
+
+    Parameters are compared by name only: query values are always captured as
+    strings, so their types say nothing.
+    """
+    body = record.get("body")
+    schema = record.get("body_schema")
+    if not body or not schema:
+        return []
+    if _is_parameter_map(schema):
+        return [f"request.{name}: not in spec" for name in body if name not in schema]
+    # The proxy stores a JSON body that is not an object under "_json".
+    if "_json" in body and "_json" not in (schema.get("properties") or {}):
+        body = body["_json"]
+    return _check_schema(body, schema, "request")
+
+
+def _is_parameter_map(schema: dict[str, Any]) -> bool:
+    """Return True if body_schema is a {parameter name: schema} map.
+
+    Every value in a map is itself a schema, while a real schema has plain
+    values such as "type": "object". The exception is a schema holding only
+    "properties", whose value maps names to schemas.
+    """
+    if not all(isinstance(value, dict) for value in schema.values()):
+        return False
+    properties = schema.get("properties")
+    return not properties or not all(isinstance(v, dict) for v in properties.values())
 
 
 def _unwrap(body: Any, schema: dict[str, Any]) -> Any:

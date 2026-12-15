@@ -266,3 +266,46 @@ def test_captured_non_object_responses(fake_project, schema, observed, expected)
     )
 
     assert findings() == expected
+
+
+@pytest.mark.parametrize(
+    ("schema", "body", "expected"),
+    [
+        pytest.param(
+            obj({"name": STRING, "age": INTEGER}, required=["name"]),
+            {"age": "42"},
+            ["request.name: missing (required)", "request.age: expected integer, got string"],
+            id="body schema",
+        ),
+        pytest.param(
+            {"page": INTEGER, "id": INTEGER},
+            {"page": "2", "sort": "name"},
+            ["request.sort: not in spec"],
+            id="parameter map compares names only",
+        ),
+        pytest.param(
+            {"type": STRING, "properties": STRING},
+            {"type": "cat", "properties": "all"},
+            [],
+            id="parameters named like schema keywords",
+        ),
+        pytest.param(
+            {"properties": {"name": STRING}},
+            {"name": 1},
+            ["request.name: expected string, got integer"],
+            id="body schema without a type",
+        ),
+        pytest.param(
+            {"type": "array", "items": INTEGER},
+            {"_json": ["a"]},
+            ["request[]: expected integer, got string"],
+            id="JSON array body",
+        ),
+        pytest.param(obj({"name": STRING}, required=["name"]), {}, [], id="nothing captured"),
+        pytest.param(None, {"page": "2"}, [], id="nothing documented"),
+    ],
+)
+def test_request_shape(seed_endpoints, schema, body, expected):
+    seed_endpoints([seen_everywhere(body=body, body_schema=schema)])
+
+    assert findings() == expected
