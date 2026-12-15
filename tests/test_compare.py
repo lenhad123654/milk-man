@@ -136,3 +136,133 @@ def test_status_is_compared_only_when_observed_is_2xx(
     seed_endpoints([seen_everywhere(response_status=observed, documented_status=documented)])
 
     assert findings() == expected
+
+
+def obj(properties, **extra):
+    return {"type": "object", "properties": properties, **extra}
+
+
+INTEGER = {"type": "integer"}
+STRING = {"type": "string"}
+
+
+@pytest.mark.parametrize(
+    ("schema", "body", "expected"),
+    [
+        pytest.param(obj({"id": INTEGER}), {"id": 1}, [], id="match"),
+        pytest.param(
+            obj({"id": INTEGER}),
+            {"id": "1"},
+            ["response.id: expected integer, got string"],
+            id="wrong type",
+        ),
+        pytest.param(
+            obj({"id": INTEGER}),
+            {"id": True},
+            ["response.id: expected integer, got boolean"],
+            id="boolean is not an integer",
+        ),
+        pytest.param(obj({"price": {"type": "number"}}), {"price": 3}, [], id="int is a number"),
+        pytest.param(
+            obj({"id": INTEGER, "email": STRING}, required=["email"]),
+            {"nickname": "ada"},
+            ["response.email: missing (required)", "response.nickname: not in spec"],
+            id="missing required and extra, optional ignored",
+        ),
+        pytest.param({"type": "object"}, {"any": 1}, [], id="free-form object"),
+        pytest.param(
+            obj({"user": obj({"id": INTEGER})}),
+            {"user": {"id": "x"}},
+            ["response.user.id: expected integer, got string"],
+            id="nested object",
+        ),
+        pytest.param(
+            obj({"tags": {"type": "array", "items": STRING}}),
+            {"tags": ["a", 1, 2]},
+            ["response.tags[]: expected string, got integer"],
+            id="array items reported once",
+        ),
+        pytest.param(
+            obj({"state": {"type": "string", "enum": ["on", "off"]}}),
+            {"state": "idle"},
+            ["response.state: 'idle' is not one of 'on', 'off'"],
+            id="enum",
+        ),
+        pytest.param(
+            obj({"pet": {"oneOf": [INTEGER, STRING]}}),
+            {"pet": []},
+            ["response.pet: not checked (oneOf)"],
+            id="combined schemas",
+        ),
+        pytest.param(
+            obj({"a": {"type": "string", "nullable": True}, "b": {"type": ["string", "null"]}}),
+            {"a": None, "b": None},
+            [],
+            id="nullable in OpenAPI 3.0 and 3.1",
+        ),
+        pytest.param(
+            obj({"name": STRING}),
+            {"name": None},
+            ["response.name: expected string, got null"],
+            id="unexpected null",
+        ),
+        pytest.param(
+            obj({"token": {"type": "integer", "enum": [1]}}),
+            {"token": "[REDACTED]"},
+            [],
+            id="redacted",
+        ),
+    ],
+)
+def test_response_shape(seed_endpoints, schema, body, expected):
+    seed_endpoints(
+        [seen_everywhere(response_status=200, response_body=body, response_schema=schema)]
+    )
+
+    assert findings() == expected
+
+
+def test_error_response_is_not_checked_against_the_success_schema(seed_endpoints):
+    seed_endpoints(
+        [
+            seen_everywhere(
+                response_status=404,
+                response_body={"detail": "gone"},
+                response_schema=obj({"id": INTEGER}, required=["id"]),
+            )
+        ]
+    )
+
+    assert findings() == []
+
+
+@pytest.mark.parametrize(
+    ("schema", "observed", "expected"),
+    [
+        ({"type": "array", "items": INTEGER}, [1, 2], []),
+        (
+            {"type": "array", "items": INTEGER},
+            ["a"],
+            ["response[]: expected integer, got string"],
+        ),
+        (STRING, "plain text", []),
+        (obj({"id": INTEGER}), "plain text", ["response: expected object, got string"]),
+        (obj({"value": INTEGER}), {"value": 1}, []),
+        # An empty list is stored as None, the same as no body at all.
+        ({"type": "array", "items": INTEGER}, [], []),
+    ],
+)
+def test_captured_non_object_responses(fake_project, schema, observed, expected):
+    """Storage wraps lists and text in a dict; compare must see what was sent."""
+    save_imported_endpoints(
+        [new_endpoint("/users", "GET", imported=True, response_schema=schema)]
+    )
+    update_endpoint(
+        "/users",
+        method="GET",
+        observed_by={"live_traffic": True, "source_code": True},
+        response_status=200,
+        response_body=observed,
+    )
+
+    assert findings() == expected

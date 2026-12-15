@@ -111,9 +111,12 @@
 #        No filters (e.g. `--only status`) in v1; add once real output
 #        shows how noisy it is.
 
+from typing import Any
+
 from milk_man.db.inspect import get_records
 from milk_man.db.merge import deduplicate_endpoints
 from milk_man.db.model import Endpoint, method_key, route_key
+from milk_man.discover.redact import REDACTED
 
 # observed_by flag -> the name used in findings.
 _SOURCES = {"source_code": "code", "live_traffic": "traffic", "imported": "spec"}
@@ -122,6 +125,7 @@ _MISSING_SOURCES = {
     "live_traffic": "no captured traffic",
     "imported": "no imported spec",
 }
+_COMBINED_SCHEMAS = ("oneOf", "anyOf", "allOf")
 
 
 def compare_endpoints() -> list[str]:
@@ -174,7 +178,7 @@ def _check_sample(record: Endpoint) -> list[str]:
     """Flag where the last observed sample does not match the spec."""
     if not (_seen_in(record, "live_traffic") and _seen_in(record, "imported")):
         return []
-    return _check_status(record)
+    return _check_status(record) + _check_response(record)
 
 
 def _is_success(status: int | None) -> bool:
@@ -189,3 +193,90 @@ def _check_status(record: Endpoint) -> list[str]:
     if not _is_success(observed) or documented is None or observed == documented:
         return []
     return [f"status: observed {observed}, documented {documented}"]
+
+
+def _check_response(record: Endpoint) -> list[str]:
+    """Flag a 2xx response body that does not fit the documented schema."""
+    body = record.get("response_body")
+    schema = record.get("response_schema")
+    # An empty list or object is stored as None, so None says nothing.
+    if body is None or not schema or not _is_success(record.get("response_status")):
+        return []
+    return _check_schema(_unwrap(body, schema), schema, "response")
+
+
+def _unwrap(body: Any, schema: dict[str, Any]) -> Any:
+    """Undo the {"value": ...} / {"raw": ...} wrapper body_as_dict() adds to
+    non-object bodies, unless the schema documents that key.
+    """
+    if isinstance(body, dict) and len(body) == 1:
+        key = next(iter(body))
+        if key in {"value", "raw"} and key not in (schema.get("properties") or {}):
+            return body[key]
+    return body
+
+
+def _check_schema(value: Any, schema: Any, path: str) -> list[str]:
+    """Return every way a value does not fit a schema, each prefixed by its path."""
+    if not isinstance(schema, dict) or value == REDACTED:
+        return []
+    combined = next((key for key in _COMBINED_SCHEMAS if key in schema), None)
+    if combined is not None:
+        return [f"{path}: not checked ({combined})"]
+    if value is None and schema.get("nullable"):
+        return []
+
+    expected = schema.get("type")
+    types = expected if isinstance(expected, list) else [expected] if expected else []
+    actual = _json_type(value)
+    if types and actual not in types and not (actual == "integer" and "number" in types):
+        return [f"{path}: expected {' or '.join(types)}, got {actual}"]
+
+    options = schema.get("enum")
+    if isinstance(options, list) and value not in options:
+        return [f"{path}: {value!r} is not one of {', '.join(map(repr, options))}"]
+
+    if isinstance(value, dict):
+        return _check_object(value, schema, path)
+    if isinstance(value, list):
+        found = [
+            finding
+            for item in value
+            for finding in _check_schema(item, schema.get("items"), f"{path}[]")
+        ]
+        # Items usually share a fault; report it once.
+        return list(dict.fromkeys(found))
+    return []
+
+
+def _check_object(value: dict[str, Any], schema: dict[str, Any], path: str) -> list[str]:
+    """Check an object's required, documented and undocumented keys."""
+    findings = [
+        f"{path}.{key}: missing (required)"
+        for key in schema.get("required") or []
+        if key not in value
+    ]
+    properties = schema.get("properties")
+    if not properties:
+        return findings
+    for key, item in value.items():
+        if key in properties:
+            findings += _check_schema(item, properties[key], f"{path}.{key}")
+        else:
+            findings.append(f"{path}.{key}: not in spec")
+    return findings
+
+
+def _json_type(value: Any) -> str:
+    """Return the JSON Schema type name of a parsed JSON value."""
+    if value is None:
+        return "null"
+    if isinstance(value, bool):
+        return "boolean"
+    if isinstance(value, int) or (isinstance(value, float) and value.is_integer()):
+        return "integer"
+    if isinstance(value, float):
+        return "number"
+    if isinstance(value, str):
+        return "string"
+    return "array" if isinstance(value, list) else "object"
