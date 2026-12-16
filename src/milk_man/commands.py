@@ -1,4 +1,3 @@
-from milk_man import work_path
 from milk_man.config import set_client_port
 from milk_man.db.database import clean_endpoints
 from milk_man.sender.sending import make_templates, send_all_tests, send_test
@@ -11,12 +10,7 @@ def main(command: str, args: list[str]) -> str | list[str] | dict | None:
 
     Returns a string, list, or dict for display; errors start with 'Error:'.
     """
-    if command == "path":
-        if not args:
-            return work_path.path
-        return work_path.change_path(" ".join(args))
-
-    elif command == "set":
+    if command == "set":
         if not args:
             return "Error: No args provided for 'set'."
         elif args[0].lower() == "port":
@@ -112,13 +106,6 @@ def main(command: str, args: list[str]) -> str | list[str] | dict | None:
                 "\n"
                 "Removes routes beginning with '/static/' or '/media/' "
                 "from endpoints.json."
-            )
-        elif topic == "path":
-            return (
-                "Usage: path [directory]\n"
-                "\n"
-                "With no directory, shows the active project path. "
-                "Otherwise changes the active project path."
             )
         elif topic == "help":
             return (
