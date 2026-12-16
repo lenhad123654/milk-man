@@ -2,7 +2,6 @@ from milk_man import work_path
 from milk_man.config import set_client_port
 from milk_man.db.compare import compare_endpoints
 from milk_man.db.database import clean_endpoints
-from milk_man.db.inspect import get_all, get_details
 from milk_man.sender.sending import make_templates, send_all_tests, send_test
 
 # Command definitions and dispatch.
@@ -13,19 +12,7 @@ def main(command: str, args: list[str]) -> str | list[str] | dict | None:
 
     Returns a string, list, or dict for display; errors start with 'Error:'.
     """
-    if command == "inspect":
-        if not args or args[0].lower() == "all":
-            return get_all()
-        elif args[0].lower() == "details":
-            try:
-                details = get_details(args[1], args[2] if len(args) > 2 else None)
-            except IndexError:
-                return "Error: No route provided for 'inspect details'."
-            if details is None:
-                return f"Error: No endpoint found for route '{args[1]}'."
-            return details
-
-    elif command == "compare":
+    if command == "compare":
         if not args:
             return compare_endpoints()
         return (
@@ -109,16 +96,7 @@ def main(command: str, args: list[str]) -> str | list[str] | dict | None:
                 "Run 'help <command>' for more information."
             )
         topic = args[0].lower()
-        if topic == "inspect":
-            return (
-                "Usage: inspect [all|details <route> [method]]\n"
-                "\n"
-                "  inspect                           List all discovered endpoints.\n"
-                "  inspect details <route> [method]  Show one endpoint's stored details.\n"
-                "\n"
-                "Without a method, the route's first method alphabetically is shown."
-            )
-        elif topic == "compare":
+        if topic == "compare":
             return (
                 "Usage: compare [route]\n"
                 "\n"
