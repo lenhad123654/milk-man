@@ -2,7 +2,7 @@
 
 import pytest
 
-from milk_man import commands
+from milk_man import commands, config, work_path
 from milk_man.db.model import new_endpoint
 
 
@@ -130,3 +130,140 @@ def test_every_command_is_listed_and_has_its_own_help(topic):
 )
 def test_help_accepts_command_aliases(alias, topic):
     assert commands.main("help", [alias]) == commands.main("help", [topic])
+
+
+def test_help_unknown_topic_returns_error():
+    assert commands.main("help", ["Nope"]) == "Error: Unknown help topic: Nope"
+
+
+@pytest.mark.parametrize(
+    ("command", "args", "error"),
+    [
+        ("import", [], "Error: No specification path provided."),
+        ("inspect", ["details"], "Error: No route provided for 'inspect details'."),
+        ("traffic", [], "Error: No subcommand provided for 'traffic'."),
+        ("traffic", ["nope"], "Error: Unknown traffic command: nope"),
+        ("traffic", ["open", "abc"], "Error: Invalid client port specified."),
+        ("set", [], "Error: No args provided for 'set'."),
+        ("set", ["nope"], "Error: Unknown setting: nope"),
+        ("file", [], "Error: No args provided for 'file'."),
+        ("file", ["nope"], "Error: Unknown file command: nope"),
+    ],
+)
+def test_bad_arguments_return_an_error(fake_project, command, args, error):
+    assert commands.main(command, args) == error
+
+
+def test_import_missing_file_returns_error(fake_project):
+    result = commands.main("import", [str(fake_project / "missing.json")])
+
+    assert isinstance(result, str)
+    assert result.startswith("Error: ")
+
+
+def test_inspect_with_nothing_stored_returns_empty_list(fake_project):
+    assert commands.main("inspect", []) == []
+    assert commands.main("inspect", ["all"]) == []
+
+
+@pytest.fixture
+def proxy_calls(monkeypatch):
+    """Replace the proxy controls, so no process starts, and record their calls."""
+    calls = []
+
+    def app_choices(choice, port):
+        calls.append((choice, port))
+        return f"{choice} result"
+
+    monkeypatch.setattr("milk_man.commands.traffic.app_choices", app_choices)
+    monkeypatch.setattr("milk_man.commands.traffic.proxy_port", lambda: 12345)
+    monkeypatch.setattr("milk_man.commands.traffic.proxy_is_listening", lambda port: False)
+    monkeypatch.setattr("milk_man.commands.traffic.get_client_port", lambda: 8000)
+    return calls
+
+
+@pytest.mark.parametrize(("args", "port"), [([], 8000), (["3000"], 3000)])
+def test_traffic_open_forwards_to_the_given_or_configured_port(proxy_calls, args, port):
+    result = commands.main("traffic", ["open", *args])
+
+    assert result == f"Traffic proxy opened on port 12345, forwarding to port {port}."
+    assert proxy_calls == [("open", port)]
+
+
+def test_traffic_open_does_not_start_a_second_proxy(proxy_calls, monkeypatch):
+    monkeypatch.setattr("milk_man.commands.traffic.proxy_is_listening", lambda port: True)
+
+    result = commands.main("traffic", ["open"])
+
+    assert result.startswith("Traffic proxy is already running on port 12345")
+    assert proxy_calls == []
+
+
+def test_traffic_close_and_status(proxy_calls):
+    assert commands.main("traffic", ["close"]) == "Traffic proxy closed."
+    assert commands.main("traffic", ["status"]) == "status result"
+    assert proxy_calls == [("close", 0), ("status", 0)]
+
+
+def test_set_port_changes_the_client_port(monkeypatch):
+    monkeypatch.setattr(config, "_client_port", 8000)
+
+    assert commands.main("set", ["port", "3000"]) == "Client port set to 3000."
+    assert config.get_client_port() == 3000
+
+
+@pytest.mark.parametrize("args", [[], ["abc"], ["0"], ["65536"]])
+def test_set_port_rejects_bad_ports_and_keeps_the_old_one(monkeypatch, args):
+    monkeypatch.setattr(config, "_client_port", 8000)
+
+    result = commands.main("set", ["port", *args])
+
+    assert result == "Error: Invalid port specified for 'set port'."
+    assert config.get_client_port() == 8000
+
+
+def test_path_shows_and_changes_the_project(fake_project, monkeypatch):
+    monkeypatch.chdir(fake_project)  # 'path' changes the cwd; this restores it
+    target = fake_project / "my project"
+    target.mkdir()
+
+    assert commands.main("path", []) == str(fake_project)
+    # An unquoted path with a space arrives as two arguments.
+    assert commands.main("path", str(target).split(" ")) == str(target)
+    assert commands.main("path", []) == work_path.path == str(target)
+
+
+def test_path_missing_directory_returns_error(fake_project):
+    result = commands.main("path", [str(fake_project / "missing")])
+
+    assert result.startswith("Error changing path: ")
+    assert work_path.path == str(fake_project)
+
+
+@pytest.mark.parametrize(
+    ("args", "expected"),
+    [([], "all"), (["make"], "templates"), (["MAKE"], "templates"), (["login"], "ran login")],
+)
+def test_test_command_picks_the_right_action(monkeypatch, args, expected):
+    monkeypatch.setattr("milk_man.commands.test.send_all_tests", lambda: "all")
+    monkeypatch.setattr("milk_man.commands.test.make_templates", lambda: "templates")
+    monkeypatch.setattr("milk_man.commands.test.send_test", lambda name: f"ran {name}")
+
+    assert commands.main("test", args) == expected
+
+
+def test_file_clean_removes_static_and_media_routes(seed_endpoints, read_endpoints):
+    routes = ("/static/app.js", "/media/cat.png", "/users")
+    seed_endpoints([new_endpoint(route, "GET", live_traffic=True) for route in routes])
+
+    assert commands.main("file", ["clean"]) == "Endpoints cleaned."
+    assert [endpoint["route"] for endpoint in read_endpoints()] == ["/users"]
+
+
+def test_file_clean_reports_a_failure(monkeypatch):
+    def fail():
+        raise OSError("disk full")
+
+    monkeypatch.setattr("milk_man.commands.file.clean_endpoints", fail)
+
+    assert commands.main("file", ["clean"]) == "Error cleaning endpoints: disk full"
