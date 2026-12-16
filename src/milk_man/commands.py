@@ -3,7 +3,6 @@ from milk_man.config import get_client_port, set_client_port
 from milk_man.db.compare import compare_endpoints
 from milk_man.db.database import clean_endpoints
 from milk_man.db.inspect import get_all, get_details
-from milk_man.discover.openapi import import_openapi
 from milk_man.discover.traffic import app_choices, proxy_is_listening, proxy_port
 from milk_man.sender.sending import make_templates, send_all_tests, send_test
 
@@ -15,16 +14,7 @@ def main(command: str, args: list[str]) -> str | list[str] | dict | None:
 
     Returns a string, list, or dict for display; errors start with 'Error:'.
     """
-    if command in {"import", "openapi"}:
-        if not args:
-            return "Error: No specification path provided."
-        try:
-            imported = import_openapi(args[0])
-        except (OSError, ValueError) as error:
-            return f"Error: {error}"
-        return [f"{endpoint['method']} {endpoint['route']}" for endpoint in imported]
-
-    elif command == "traffic":
+    if command == "traffic":
         if not args:
             return "Error: No subcommand provided for 'traffic'."
 
@@ -191,13 +181,6 @@ def main(command: str, args: list[str]) -> str | list[str] | dict | None:
                 "Sets the port your API runs on (8000 by default). 'traffic open' "
                 "forwards to it and 'test make' uses it in URLs. A proxy that is "
                 "already running keeps its old port until it is reopened."
-            )
-        elif topic in {"import", "openapi"}:
-            return (
-                "Usage: import <file>\n"
-                "\n"
-                "Imports an OpenAPI 3.0 or 3.1 JSON or YAML specification. "
-                "'openapi' is an alias for 'import'."
             )
         elif topic == "test":
             return (
