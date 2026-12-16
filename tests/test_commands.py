@@ -24,7 +24,8 @@ def test_import_lists_each_operation_with_its_method(write_spec):
 def test_scan_django_runs_resolver_only_with_flag(fake_project, monkeypatch):
     calls = []
     monkeypatch.setattr(
-        commands, "django_scan", lambda resolve=False: calls.append(resolve) or []
+        "milk_man.commands.scan.django_scan",
+        lambda resolve=False: calls.append(resolve) or [],
     )
 
     commands.main("scan", ["django"])

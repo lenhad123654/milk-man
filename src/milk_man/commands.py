@@ -1,14 +1,9 @@
 from milk_man import work_path
 from milk_man.config import get_client_port, set_client_port
 from milk_man.db.compare import compare_endpoints
-from milk_man.db.database import (
-    clean_endpoints,
-    save_endpoints_to_file,
-    save_fastapi_endpoints_to_file,
-)
+from milk_man.db.database import clean_endpoints
 from milk_man.db.inspect import get_all, get_details
 from milk_man.discover.openapi import import_openapi
-from milk_man.discover.scanner import django_scan, fastapi_scan, flask_scan
 from milk_man.discover.traffic import app_choices, proxy_is_listening, proxy_port
 from milk_man.sender.sending import make_templates, send_all_tests, send_test
 
@@ -20,33 +15,7 @@ def main(command: str, args: list[str]) -> str | list[str] | dict | None:
 
     Returns a string, list, or dict for display; errors start with 'Error:'.
     """
-    if command == "scan":
-        framework = args[0].lower() if args else "django"
-        if framework == "django":
-            # The resolver imports the project's settings and URL modules, so
-            # it runs project code: only on an explicit --resolve.
-            url_patterns = django_scan(resolve="--resolve" in args[1:])
-        elif framework == "flask":
-            url_patterns = flask_scan(args[1:] if len(args) > 1 else "")
-        elif framework == "fastapi":
-            url_patterns = fastapi_scan(args[1:] if len(args) > 1 else "")
-        else:
-            return f"Error: Unknown framework: {args[0]}. Use django, flask or fastapi."
-
-        if isinstance(url_patterns, list) and not url_patterns:
-            return []
-        if isinstance(url_patterns, list) and isinstance(url_patterns[0], dict):
-            save_fastapi_endpoints_to_file(url_patterns)
-            return url_patterns
-        elif isinstance(url_patterns, list) and isinstance(url_patterns[0], str):
-            save_endpoints_to_file(url_patterns)
-            return url_patterns
-
-        if isinstance(url_patterns, str) and url_patterns.startswith("Error"):
-            return url_patterns
-        return f"Error: {url_patterns}"
-
-    elif command in {"import", "openapi"}:
+    if command in {"import", "openapi"}:
         if not args:
             return "Error: No specification path provided."
         try:
@@ -222,23 +191,6 @@ def main(command: str, args: list[str]) -> str | list[str] | dict | None:
                 "Sets the port your API runs on (8000 by default). 'traffic open' "
                 "forwards to it and 'test make' uses it in URLs. A proxy that is "
                 "already running keeps its old port until it is reopened."
-            )
-        elif topic in {"scan", "discover"}:
-            return (
-                "Usage: scan [django] [--resolve]\n"
-                "       scan <flask|fastapi> [file]\n"
-                "\n"
-                "Scans the active project for API routes (Django urls.py, Flask routes, "
-                "or FastAPI endpoints) and saves them to endpoints.json. Scans only "
-                "parse the source and never run it. 'discover' is an alias for "
-                "'scan'.\n"
-                "\n"
-                "  file       The one Python file to read for Flask or FastAPI. Without "
-                "it, Milk-Man picks a file itself, so name it if routes are missing.\n"
-                "  --resolve  Ask Django's own URL resolver instead, falling back to "
-                "parsing urls.py. This imports the project's settings and URL "
-                "modules with the project's interpreter, which RUNS PROJECT CODE: "
-                "only use it on projects you trust."
             )
         elif topic in {"import", "openapi"}:
             return (
