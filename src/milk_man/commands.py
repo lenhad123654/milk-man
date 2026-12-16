@@ -1,5 +1,4 @@
 from milk_man.db.database import clean_endpoints
-from milk_man.sender.sending import make_templates, send_all_tests, send_test
 
 # Command definitions and dispatch.
 
@@ -9,15 +8,7 @@ def main(command: str, args: list[str]) -> str | list[str] | dict | None:
 
     Returns a string, list, or dict for display; errors start with 'Error:'.
     """
-    if command == "test":
-        if not args:
-            return send_all_tests()
-        elif args[0].lower() == "make":
-            return make_templates()
-        elif args[0]:
-            return send_test(args[0])
-
-    elif command == "file":
+    if command == "file":
         if not args:
             return "Error: No args provided for 'file'."
         if args[0].lower() == "clean":
@@ -68,18 +59,7 @@ def main(command: str, args: list[str]) -> str | list[str] | dict | None:
                 "Run 'help <command>' for more information."
             )
         topic = args[0].lower()
-        if topic == "test":
-            return (
-                "Usage: test [make|<name>]\n"
-                "\n"
-                "  test          Run every test in milk-man/tester.json.\n"
-                "  test <name>   Run one named test.\n"
-                "  test make     Create tester.json templates from endpoints.json,\n"
-                "                replacing any existing file.\n"
-                "\n"
-                "See TESTER.md for the tester.json format."
-            )
-        elif topic == "file":
+        if topic == "file":
             return (
                 "Usage: file clean\n"
                 "\n"
