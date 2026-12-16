@@ -11,7 +11,7 @@
 
 ```mermaid
 flowchart TD
-    User["Developer CLI / REPL (`src/milk_man/app.py`)"] --> Dispatch["Command Dispatcher (`src/milk_man/commands.py`)"]
+    User["Developer CLI / REPL (`src/milk_man/app.py`)"] --> Dispatch["Command Dispatcher (`src/milk_man/commands/`)"]
     
     subgraph Discovery ["Discovery Engines"]
         Scan["Static & Resolver Scanner (`src/milk_man/discover/scanner.py`)"]
@@ -84,7 +84,11 @@ milk-man/
 │   └── milk_man/               # The one installed package
 │       ├── __init__.py         # CLI entry point (`main()`)
 │       ├── app.py              # Interactive Rich REPL & input tokenizer
-│       ├── commands.py         # Command dispatcher & help texts
+│       ├── commands/           # One file per command, each registering itself
+│       │   ├── __init__.py     # Imports every command file; `main()` dispatcher
+│       │   ├── registry.py     # `Command`, the `commands` dictionary & `register()`
+│       │   ├── help.py         # Help overview & `help <command>`
+│       │   └── ...             # compare, file, import_, inspect, path, scan, set, test, traffic
 │       ├── config.py           # Config state (client target port)
 │       ├── work_path.py        # Active project directory, data dir & cross-platform venv resolver
 │       ├── discover/           # API discovery & capture layer
@@ -112,6 +116,7 @@ milk-man/
     ├── test_inspect.py
     ├── test_openapi.py
     ├── test_redact.py
+    ├── test_registry.py
     ├── test_scanner.py
     ├── test_sender.py
     ├── test_traffic.py
@@ -208,8 +213,10 @@ When adding new commands or flags, update the complete REPL lifecycle:
 - Strips leading slashes (`/inspect` and `inspect` behave identically).
 - Handles natural language aliases if helpful (e.g., `scan this project` -> `scan django`).
 
-### 5.2 Step 2: Command Dispatch (`src/milk_man/commands.py`)
-- Function: `main(command: str, args: list[str]) -> str | list[str] | dict | None`.
+### 5.2 Step 2: Command File (`src/milk_man/commands/<name>.py`)
+- Create one file per command holding a `USAGE` string, `run(args: list[str]) -> Result`, and a closing `register(["name", "alias"], run, USAGE)`. `commands/__init__.py` imports every file in the folder, so `main()` needs no change.
+- If the name is a Python keyword, add an underscore to the file name (`import_.py`).
+- Keep only argument handling and messages here; the real work belongs in `discover/`, `db/` or `sender/`.
 - Respect return type contracts handled by `app.py`:
   - `list[str]`: Rendered line-by-line with clean spacing.
   - `dict`: Formatted using `rich.pretty.Pretty` with indent guides.
@@ -220,10 +227,14 @@ When adding new commands or flags, update the complete REPL lifecycle:
   The `file clean` command removes `/static/` and `/media/` routes from the
   active project's `endpoints.json` file.
 
-### 5.3 Step 3: Help Documentation (`src/milk_man/commands.py`)
-- Update `help` in `commands.py`:
-  - Add the new command to the default grouped help message.
-  - Add a dedicated `help <command>` block when the command has subcommands or options.
+### 5.3 Step 3: Help Documentation (`src/milk_man/commands/help.py`)
+- `help <command>` shows the `USAGE` text the command registered; no extra code is needed.
+- Add the new command to the handwritten `OVERVIEW` in `help.py`.
+- `exit` is handled by the REPL loop in `app.py` and is not registered; its help text lives in `help.py`.
+
+### 5.4 Step 4: Tests
+- Add the command's names to the fixed list in `tests/test_registry.py` and test its behavior in `tests/test_commands.py`.
+- Patch dependencies where the command file uses them, e.g. `milk_man.commands.scan.django_scan`.
 
 ---
 

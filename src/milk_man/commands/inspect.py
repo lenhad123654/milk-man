@@ -23,7 +23,7 @@ def run(args: list[str]) -> Result:
         return get_all()
     if args[0].lower() == "details":
         return show_details(args[1:])
-    return None
+    return f"Error: Unknown inspect command: {args[0]}"
 
 
 register(["inspect"], run, USAGE)

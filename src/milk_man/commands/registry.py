@@ -8,7 +8,6 @@ Result = str | list[str] | dict | None  # Result types
 class Command:
     run: Callable[[list[str]], Result]
     usage: str
-    summary: str | None = None
 
 
 commands: dict[str, Command] = {}

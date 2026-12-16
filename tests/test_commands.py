@@ -141,6 +141,7 @@ def test_help_unknown_topic_returns_error():
     [
         ("import", [], "Error: No specification path provided."),
         ("inspect", ["details"], "Error: No route provided for 'inspect details'."),
+        ("inspect", ["nope"], "Error: Unknown inspect command: nope"),
         ("traffic", [], "Error: No subcommand provided for 'traffic'."),
         ("traffic", ["nope"], "Error: Unknown traffic command: nope"),
         ("traffic", ["open", "abc"], "Error: Invalid client port specified."),
