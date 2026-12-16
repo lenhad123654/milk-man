@@ -1,5 +1,3 @@
-from milk_man.db.database import clean_endpoints
-
 # Command definitions and dispatch.
 
 
@@ -8,18 +6,7 @@ def main(command: str, args: list[str]) -> str | list[str] | dict | None:
 
     Returns a string, list, or dict for display; errors start with 'Error:'.
     """
-    if command == "file":
-        if not args:
-            return "Error: No args provided for 'file'."
-        if args[0].lower() == "clean":
-            try:
-                clean_endpoints()
-                return "Endpoints cleaned."
-            except Exception as e:
-                return f"Error cleaning endpoints: {e}"
-        return f"Error: Unknown file command: {args[0]}"
-
-    elif command == "help":
+    if command == "help":
         if not args:
             return (
                 "Milk-Man command reference\n"
@@ -59,14 +46,7 @@ def main(command: str, args: list[str]) -> str | list[str] | dict | None:
                 "Run 'help <command>' for more information."
             )
         topic = args[0].lower()
-        if topic == "file":
-            return (
-                "Usage: file clean\n"
-                "\n"
-                "Removes routes beginning with '/static/' or '/media/' "
-                "from endpoints.json."
-            )
-        elif topic == "help":
+        if topic == "help":
             return (
                 "Usage: help [command]\n"
                 "\n"
