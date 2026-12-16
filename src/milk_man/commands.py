@@ -1,4 +1,3 @@
-from milk_man.config import set_client_port
 from milk_man.db.database import clean_endpoints
 from milk_man.sender.sending import make_templates, send_all_tests, send_test
 
@@ -10,19 +9,7 @@ def main(command: str, args: list[str]) -> str | list[str] | dict | None:
 
     Returns a string, list, or dict for display; errors start with 'Error:'.
     """
-    if command == "set":
-        if not args:
-            return "Error: No args provided for 'set'."
-        elif args[0].lower() == "port":
-            try:
-                port = int(args[1])
-                set_client_port(port)
-                return f"Client port set to {port}."
-            except (IndexError, ValueError):
-                return "Error: Invalid port specified for 'set port'."
-        return f"Error: Unknown setting: {args[0]}"
-
-    elif command == "test":
+    if command == "test":
         if not args:
             return send_all_tests()
         elif args[0].lower() == "make":
@@ -81,15 +68,7 @@ def main(command: str, args: list[str]) -> str | list[str] | dict | None:
                 "Run 'help <command>' for more information."
             )
         topic = args[0].lower()
-        if topic == "set":
-            return (
-                "Usage: set port <port>\n"
-                "\n"
-                "Sets the port your API runs on (8000 by default). 'traffic open' "
-                "forwards to it and 'test make' uses it in URLs. A proxy that is "
-                "already running keeps its old port until it is reopened."
-            )
-        elif topic == "test":
+        if topic == "test":
             return (
                 "Usage: test [make|<name>]\n"
                 "\n"
