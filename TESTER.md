@@ -39,7 +39,7 @@ from the CLI.
 | `expected` | No | Expected response, used to report pass or fail. |
 
 Methods are case-insensitive and are sent in uppercase. The `body` value is
-passed as request form data by the HTTP client. For example:
+sent as form data, not as JSON. For example:
 
 ```json
 {
@@ -142,6 +142,10 @@ imported spec, or else 200. Change the host in the URL if the target API runs
 elsewhere. Captured secrets (passwords, tokens, API keys) are stored as
 `[REDACTED]`, so replace any `[REDACTED]` value in a generated body with a real
 one before running the test.
+
+Query parameters seen in live traffic are stored with the request body, so they
+also end up in the generated `body`. Move them into the `url` (for example
+`/users?page=2`) if the API expects them there.
 
 Routes with path variables are stored as `**var**` (for example
 `/users/**var**`). If the traffic proxy has seen a request for such a route,

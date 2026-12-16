@@ -16,14 +16,15 @@ while the app runs, and the OpenAPI file (if there is one). Milk-Man collects
 endpoints from those three places into `milk-man/endpoints.json` inside your
 project, and records which of the three each endpoint came from.
 
-It does that with four tools, all run from an interactive prompt:
+It does that with these tools, all run from an interactive prompt:
 
 - **scan**: reads route definitions from Django, Flask or FastAPI source files.
 - **traffic**: a local proxy that forwards requests to your app and records what
   went through it.
 - **import**: reads an OpenAPI 3.0 or 3.1 file (JSON or YAML).
+- **compare**: shows where those three sources disagree.
 - **test**: generates simple request templates from the stored endpoints and
-  checks the status code (or exact JSON body) of each response.
+  checks each response's status code, or its status code and exact body.
 
 ## Installing
 
@@ -55,7 +56,8 @@ milk-man › exit
 
 | Command | What it does |
 | :--- | :--- |
-| `scan [django\|flask\|fastapi] [file]` | Reads routes from source code. |
+| `scan [django]` | Reads routes from a Django `urls.py`. |
+| `scan <flask\|fastapi> [file]` | Reads routes from one Python file. Without `file`, Milk-Man picks one itself. |
 | `scan django --resolve` | Asks Django's own URL resolver instead. This **runs your project's code**. |
 | `import <file>` | Imports an OpenAPI 3.0/3.1 JSON or YAML file. |
 | `traffic open [port]` | Starts the proxy on `127.0.0.1:12345`, forwarding to `127.0.0.1:<port>` (default 8000). |
@@ -67,6 +69,8 @@ milk-man › exit
 | `file clean` | Removes routes under `/static/` and `/media/`. |
 | `path [directory]` | Shows or changes the project directory. |
 | `set port <port>` | Sets the port of your app (default 8000). |
+
+`discover` is an alias for `scan`, `openapi` for `import` and `quit` for `exit`.
 
 The proxy port and app port can also be set with the `MILK_MAN_PROXY_PORT` and
 `MILK_MAN_CLIENT_PORT` environment variables. [TESTER.md](./TESTER.md)

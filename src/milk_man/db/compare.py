@@ -1,4 +1,5 @@
 from typing import Any
+
 from milk_man.db.inspect import get_records
 from milk_man.db.merge import deduplicate_endpoints, same_route
 from milk_man.db.model import Endpoint, method_key, route_key

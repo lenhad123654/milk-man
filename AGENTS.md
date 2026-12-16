@@ -16,7 +16,7 @@ flowchart TD
     subgraph Discovery ["Discovery Engines"]
         Scan["Static & Resolver Scanner (`src/milk_man/discover/scanner.py`)"]
         Proxy["Live Traffic Proxy (`src/milk_man/discover/traffic.py`)"]
-        Importer["Spec Importers (OpenAPI / JSON / YAML)"]
+        Importer["Spec Importer (`src/milk_man/discover/openapi.py`)"]
     end
     
     subgraph State ["Global State & Config"]
@@ -28,12 +28,20 @@ flowchart TD
         DB["Data Layer & Merger (`src/milk_man/db/database.py`)"]
         File[("`{work_path}/milk-man/endpoints.json`")]
         Inspect["Inspector (`src/milk_man/db/inspect.py`)"]
+        Compare["Comparer (`src/milk_man/db/compare.py`)"]
+    end
+
+    subgraph Testing ["Request Tests"]
+        Sender["Test Runner & Templates (`src/milk_man/sender/sending.py`)"]
+        Tester[("`{work_path}/milk-man/tester.json`")]
     end
 
     Dispatch --> Scan
     Dispatch --> Proxy
     Dispatch --> Importer
     Dispatch --> Inspect
+    Dispatch --> Compare
+    Dispatch --> Sender
     Dispatch --> WP
     Dispatch --> CFG
 
@@ -41,7 +49,10 @@ flowchart TD
     Proxy --> DB
     Importer --> DB
     DB <--> File
-    Inspect <--> File
+    File --> Inspect
+    Inspect --> Compare
+    File --> Sender
+    Sender <--> Tester
 ```
 
 The tool unifies three views of an API:
@@ -56,7 +67,7 @@ The tool unifies three views of an API:
 - **Python Version:** Python >= 3.10 (see `pyproject.toml`).
 - **Package Manager & Runner:** `uv`.
 - **Command Runner:** Always run tests and scripts using `uv run` (e.g., `uv run pytest`).
-- **Dependencies:** Managed in `pyproject.toml`. Do not introduce heavyweight dependencies (like massive ORMs or external databases) without explicit need. Core libraries: `fastapi`, `httpx`, `python-multipart`, `rich`, `uvicorn`, `pytest`.
+- **Dependencies:** Managed in `pyproject.toml`. Do not introduce heavyweight dependencies (like massive ORMs or external databases) without explicit need. Core libraries: `fastapi`, `httpx`, `python-multipart`, `pyyaml`, `rich`, `uvicorn`. Development tools: `pytest`, `pytest-cov`, `ruff`.
 
 ### Essential Commands
 ```bash
@@ -65,6 +76,9 @@ uv run pytest
 
 # Run a specific test file with verbose output
 uv run pytest tests/test_database.py -v
+
+# Lint (CI runs this too)
+uv run ruff check src tests
 
 # Launch interactive REPL locally
 uv run milk-man
@@ -161,7 +175,7 @@ Each record in `endpoints.json` is a JSON object conforming strictly to this str
     },
     # Observed: the latest live-traffic sample. Never written by import.
     "body": dict,  # Request payload, query parameters or form keys
-    "response_body": dict | str | None,  # Response payload
+    "response_body": dict | None,  # Response payload, wrapped if not an object (see below)
     "response_status": int | None,  # Observed HTTP status code
     # Documented: what an imported spec says. Never changed by live traffic.
     "body_schema": dict | None,  # Request schema (or path/query parameter schemas)
@@ -176,6 +190,10 @@ Each record in `endpoints.json` is a JSON object conforming strictly to this str
 and every write to `endpoints.json` adds fields missing from older records and
 rewrites their routes to `route_key()` form. Readers should still use `.get()`,
 because a file that has not been written since an upgrade keeps its old shape.
+
+Payloads are always stored as objects. A response that is not a JSON object is
+wrapped: `{"value": ...}` for other JSON values and `{"raw": "..."}` for text.
+The proxy stores a JSON request body that is not an object under `"_json"`.
 
 When records merge, a non-empty payload or schema replaces the old value as a
 whole and is never blended key by key; an empty value never overwrites. An
@@ -218,7 +236,7 @@ When adding new commands or flags, update the complete REPL lifecycle:
 - If the name is a Python keyword, add an underscore to the file name (`import_.py`).
 - Keep only argument handling and messages here; the real work belongs in `discover/`, `db/` or `sender/`.
 - Respect return type contracts handled by `app.py`:
-  - `list[str]`: Rendered line-by-line with clean spacing.
+  - `list[str]`: Rendered line-by-line with clean spacing; an empty list prints "No endpoints found."
   - `dict`: Formatted using `rich.pretty.Pretty` with indent guides.
   - `str`: Displayed directly; ordinary messages use `markup=False`, while test pass/fail messages use Rich markup.
   - `None`: Silent success.
@@ -238,26 +256,26 @@ When adding new commands or flags, update the complete REPL lifecycle:
 
 ---
 
-## 7. Quality Standards & Python 3 Conventions
+## 6. Quality Standards & Python 3 Conventions
 
-### 7.1 Python Syntax & Typing Rules
+### 6.1 Python Syntax & Typing Rules
 - **Type Annotations:** All new functions and public methods must have complete type hints (e.g., `def run(path: Path) -> list[str]:`).
 - **Union Types:** Use modern union syntax `str | None` instead of `Optional[str]` or `Union[str, None]`.
 - **File Encodings:** Always specify `encoding="utf-8"` when calling `.open()` or `read_text()`.
 - **String Formatting:** Use f-strings for error messages and output formatting.
 
-### 7.2 Safety & Defensive Programming
+### 6.2 Safety & Defensive Programming
 - **Binary Payloads:** In the proxy or HTTP handlers, never blindly call `.decode("utf-8")` without `errors="replace"` or binary guards (to prevent `UnicodeDecodeError` on images/files).
 - **Subprocesses:** Always pass `check=True` (or handle `CalledProcessError`), set explicit `timeout`s, and capture both `stdout` and `stderr`.
 - **Unbound Variables:** Ensure all loops or try-blocks guarantee variable assignment before referencing (e.g., initialize `result = None` before subprocess execution).
 
 ---
 
-## 8. Testing Guidelines & Fixtures
+## 7. Testing Guidelines & Fixtures
 
-The test suite must maintain high reliability and sub-second execution speed.
+The test suite must stay reliable and run in a few seconds.
 
-### 8.1 The Fixture Contract (`tests/conftest.py`)
+### 7.1 The Fixture Contract (`tests/conftest.py`)
 Never touch real files or the current directory in tests! Always use the existing fixtures:
 
 ```python
@@ -273,9 +291,9 @@ def test_my_feature(fake_project, seed_endpoints):
     assert result["method"] == "GET"
 ```
 
-### 8.2 Testing Checklist for Every Pull Request / Feature
+### 7.2 Testing Checklist for Every Pull Request / Feature
 - [ ] Unit tests for new logic (use `@pytest.mark.parametrize` for input variations and edge cases).
 - [ ] Test the empty state (no file, empty directory, missing endpoint).
 - [ ] Test return types and error strings (`assert isinstance(...)`).
-- [ ] If adding a command, add tests in `tests/test_app.py` or a new `tests/test_commands.py`.
-- [ ] Verify that `uv run pytest` runs cleanly with 0 failures before completing work.
+- [ ] If adding a command, follow the test steps in section 5.4.
+- [ ] Verify that `uv run pytest` and `uv run ruff check src tests` both pass before completing work.
