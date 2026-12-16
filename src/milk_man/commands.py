@@ -1,6 +1,5 @@
 from milk_man import work_path
 from milk_man.config import set_client_port
-from milk_man.db.compare import compare_endpoints
 from milk_man.db.database import clean_endpoints
 from milk_man.sender.sending import make_templates, send_all_tests, send_test
 
@@ -12,15 +11,7 @@ def main(command: str, args: list[str]) -> str | list[str] | dict | None:
 
     Returns a string, list, or dict for display; errors start with 'Error:'.
     """
-    if command == "compare":
-        if not args:
-            return compare_endpoints()
-        return (
-            compare_endpoints(args[0])
-            or f"Error: No endpoint found for route '{args[0]}'."
-        )
-
-    elif command == "path":
+    if command == "path":
         if not args:
             return work_path.path
         return work_path.change_path(" ".join(args))
@@ -96,19 +87,7 @@ def main(command: str, args: list[str]) -> str | list[str] | dict | None:
                 "Run 'help <command>' for more information."
             )
         topic = args[0].lower()
-        if topic == "compare":
-            return (
-                "Usage: compare [route]\n"
-                "\n"
-                "  compare          Check every stored endpoint.\n"
-                "  compare <route>  Check one route.\n"
-                "\n"
-                "Shows endpoints missing from the code, traffic or spec, and "
-                "statuses, requests and responses that do not match the spec. "
-                "It does not say which side is wrong. Only the last observed "
-                "sample is checked, and nothing is saved."
-            )
-        elif topic == "set":
+        if topic == "set":
             return (
                 "Usage: set port <port>\n"
                 "\n"
