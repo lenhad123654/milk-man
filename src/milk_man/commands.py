@@ -1,9 +1,8 @@
 from milk_man import work_path
-from milk_man.config import get_client_port, set_client_port
+from milk_man.config import set_client_port
 from milk_man.db.compare import compare_endpoints
 from milk_man.db.database import clean_endpoints
 from milk_man.db.inspect import get_all, get_details
-from milk_man.discover.traffic import app_choices, proxy_is_listening, proxy_port
 from milk_man.sender.sending import make_templates, send_all_tests, send_test
 
 # Command definitions and dispatch.
@@ -14,38 +13,7 @@ def main(command: str, args: list[str]) -> str | list[str] | dict | None:
 
     Returns a string, list, or dict for display; errors start with 'Error:'.
     """
-    if command == "traffic":
-        if not args:
-            return "Error: No subcommand provided for 'traffic'."
-
-        if args[0] == "open":
-            try:
-                client_port = int(args[1]) if len(args) > 1 else get_client_port()
-            except (IndexError, ValueError):
-                return "Error: Invalid client port specified."
-
-            listening_port = proxy_port()
-
-            # check if a previous proxy process is already running on the listening port
-            if proxy_is_listening(listening_port):
-                return (
-                    f"Traffic proxy is already running on port {listening_port}; "
-                    f"forwarding to port {client_port}."
-                )
-
-            app_choices("open", client_port)
-            return (
-                f"Traffic proxy opened on port {listening_port}, "
-                f"forwarding to port {client_port}."
-            )
-        elif args[0] == "close":
-            app_choices("close", 0)
-            return "Traffic proxy closed."
-        elif args[0] == "status":
-            return app_choices("status", 0)
-        return f"Error: Unknown traffic command: {args[0]}"
-
-    elif command == "inspect":
+    if command == "inspect":
         if not args or args[0].lower() == "all":
             return get_all()
         elif args[0].lower() == "details":
@@ -141,19 +109,7 @@ def main(command: str, args: list[str]) -> str | list[str] | dict | None:
                 "Run 'help <command>' for more information."
             )
         topic = args[0].lower()
-        if topic == "traffic":
-            return (
-                "Usage: traffic <open [port]|status|close>\n"
-                "\n"
-                "  traffic open [port]  Start the proxy and forward requests to port.\n"
-                "  traffic status       Show whether the proxy is running.\n"
-                "  traffic close        Stop the proxy.\n"
-                "\n"
-                "Without a port, requests go to the one from 'set port' (8000 by "
-                "default). Send your requests to the proxy, at 127.0.0.1:12345 "
-                "unless MILK_MAN_PROXY_PORT is set, to have them recorded."
-            )
-        elif topic == "inspect":
+        if topic == "inspect":
             return (
                 "Usage: inspect [all|details <route> [method]]\n"
                 "\n"
